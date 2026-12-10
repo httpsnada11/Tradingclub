@@ -4,9 +4,13 @@ using MyBackend.Modules.Dashboard;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
 using MyBackend.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+using MyBackend.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddOpenApi();
 builder.Services.AddPlatformShared();
 
