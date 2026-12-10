@@ -1,0 +1,99 @@
+<div class="dashboard-page">
+  @switch (facade.tickerState().status) {
+    @case ('loading') {
+      <div class="ticker-skeleton" aria-hidden="true">
+        <div class="ticker-skeleton-row">
+          <app-skeleton width="160px" height="12px" />
+          <app-skeleton width="220px" height="12px" />
+          <app-skeleton width="120px" height="12px" />
+        </div>
+        <div class="ticker-skeleton-row">
+          <app-skeleton width="140px" height="12px" />
+          <app-skeleton width="200px" height="12px" />
+          <app-skeleton width="160px" height="12px" />
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <app-state-message
+        tone="error"
+        [title]="i18n.t('dashboard.ticker.errorTitle')"
+        [message]="i18n.t('common.loadError')"
+        [actionLabel]="i18n.t('common.retry')"
+        (action)="facade.loadTicker()"
+      />
+    }
+    @default {
+      @if (facade.ticker(); as ticker) {
+        @if (ticker.news.length === 0 && ticker.calendar.length === 0) {
+          <app-state-message
+            tone="empty"
+            icon="globe"
+            [title]="i18n.t('dashboard.ticker.emptyTitle')"
+            [message]="i18n.t('dashboard.ticker.emptyMessage')"
+          />
+        } @else {
+          <app-ticker-strip [ticker]="ticker" />
+        }
+      }
+    }
+  }
+
+  @if (facade.summary()?.broker?.needsAttention) {
+    <app-broker-banner [broker]="facade.summary()!.broker" />
+  }
+
+  <div class="hero-grid">
+    @switch (facade.summaryState().status) {
+      @case ('loading') {
+        <div class="hero-skeleton" aria-hidden="true">
+          <app-skeleton width="45%" height="12px" />
+          <app-skeleton width="70%" height="30px" />
+          <app-skeleton width="90%" height="14px" />
+          <app-skeleton width="60%" height="14px" />
+        </div>
+      }
+      @case ('error') {
+        <app-state-message
+          class="hero-state"
+          tone="error"
+          [title]="i18n.t('dashboard.hero.errorTitle')"
+          [message]="i18n.t('common.loadError')"
+          [actionLabel]="i18n.t('common.retry')"
+          (action)="facade.loadSummary()"
+        />
+      }
+      @default {
+        @if (facade.summary(); as summary) {
+          <app-hero-card [summary]="summary" />
+        } @else {
+          <app-state-message
+            class="hero-state"
+            tone="empty"
+            icon="sparkles"
+            [title]="i18n.t('dashboard.hero.emptyTitle')"
+            [message]="i18n.t('dashboard.hero.emptyMessage')"
+          />
+        }
+      }
+    }
+
+    <app-whats-new-panel
+      [items]="facade.feed()"
+      [status]="facade.feedState().status"
+      [hasMore]="facade.feedHasMore()"
+      [loadingMore]="facade.loadingMore()"
+      [moreError]="facade.feedMoreError()"
+      (loadMore)="facade.loadMoreFeed()"
+      (retry)="facade.loadFeed()"
+    />
+  </div>
+
+  <app-upcoming-events
+    [events]="facade.upcomingEvents()"
+    [status]="facade.eventsState().status"
+    (retry)="facade.loadEvents()"
+  />
+
+  <app-feature-cards />
+</div>

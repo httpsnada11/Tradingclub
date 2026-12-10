@@ -1,0 +1,17 @@
+<section class="features" [attr.aria-label]="i18n.t('dashboard.features.aria')">
+  @for (card of cards; track card.moduleId) {
+    <a class="feature-card" [routerLink]="linkFor(card.moduleId)">
+      <span class="feature-icon">
+        <app-icon [name]="card.icon" [size]="20" />
+      </span>
+      <span class="feature-copy">
+        <span class="feature-title">{{ i18n.t(card.titleKey) }}</span>
+        <span class="feature-desc">{{ i18n.t(card.descriptionKey) }}</span>
+      </span>
+      <span class="feature-action">
+        {{ i18n.t(card.ctaKey) }}
+        <app-icon name="arrow-right" [size]="14" />
+      </span>
+    </a>
+  }
+</section>

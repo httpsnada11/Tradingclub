@@ -1,0 +1,111 @@
+<div class="apps-menu">
+  <button
+    #trigger
+    type="button"
+    class="apps-trigger touch-target"
+    [class.open]="open()"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="menu"
+    (click)="toggle()"
+    (keydown)="onTriggerKeydown($event)"
+  >
+    <app-icon name="menu" [size]="18" />
+    <span class="apps-trigger-label">{{ i18n.t('header.apps') }}</span>
+    <app-icon class="apps-trigger-chevron" name="chevron-down" [size]="14" />
+  </button>
+
+  @if (open()) {
+    <div class="apps-backdrop" (click)="close()"></div>
+
+    <div
+      #panel
+      class="apps-panel"
+      role="menu"
+      [attr.aria-label]="i18n.t('header.applications')"
+      (keydown)="onPanelKeydown($event)"
+    >
+      <div class="apps-mobile-head">
+        <span class="apps-mobile-title">{{ i18n.t('header.applications') }}</span>
+        <button
+          type="button"
+          class="apps-close touch-target"
+          [attr.aria-label]="i18n.t('header.closeMenu')"
+          (click)="close()"
+        >
+          <app-icon name="close" [size]="20" />
+        </button>
+      </div>
+
+      <div class="apps-search">
+        <app-icon name="search" [size]="15" />
+        <input
+          type="search"
+          [placeholder]="i18n.t('header.searchApps')"
+          [value]="search()"
+          (input)="onSearch($event)"
+          [attr.aria-label]="i18n.t('header.searchApps')"
+        />
+      </div>
+
+      <div class="apps-grid">
+        @for (module of modules(); track module.id) {
+          <a
+            role="menuitem"
+            tabindex="-1"
+            class="app-item"
+            [routerLink]="module.route"
+            routerLinkActive="active"
+            (click)="close()"
+          >
+            <span class="app-icon">
+              <app-icon [name]="module.icon" [size]="18" />
+            </span>
+            <span class="app-text">
+              <span class="app-name">{{ moduleName(module) }}</span>
+              @if (moduleDescription(module)) {
+                <span class="app-desc">{{ moduleDescription(module) }}</span>
+              }
+            </span>
+          </a>
+        } @empty {
+          <p class="apps-empty">{{ i18n.t('header.noApps', { term: search() }) }}</p>
+        }
+      </div>
+
+      <div class="apps-mobile-actions">
+        <div class="mobile-languages" role="group" [attr.aria-label]="i18n.t('header.language')">
+          @for (language of languages; track language.code) {
+            <button
+              type="button"
+              class="chip"
+              [class.active]="language.code === i18n.language()"
+              (click)="setLanguage(language.code)"
+            >
+              {{ language.label }}
+            </button>
+          }
+        </div>
+
+        <button type="button" class="mobile-action" (click)="toggleTheme()">
+          <app-icon [name]="theme.theme() === 'tokyo-night' ? 'sun' : 'moon'" [size]="18" />
+          <span>{{ i18n.t(theme.theme() === 'tokyo-night' ? 'header.themeToLight' : 'header.themeToDark') }}</span>
+        </button>
+
+        <button type="button" class="mobile-action">
+          <app-icon name="bell" [size]="18" />
+          <span>{{ i18n.t('header.notifications') }}</span>
+          @if (unreadNotifications() > 0) {
+            <span class="mobile-badge">{{ notificationBadge() }}</span>
+          }
+        </button>
+
+        <button type="button" class="mobile-action danger" (click)="logout()">
+          <app-icon name="logout" [size]="18" />
+          <span>{{ i18n.t('header.logout') }}</span>
+        </button>
+      </div>
+
+      <p class="apps-footer">{{ i18n.t('header.appsHint') }}</p>
+    </div>
+  }
+</div>

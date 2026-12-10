@@ -1,0 +1,48 @@
+<section
+  class="ticker"
+  tabindex="0"
+  [class.paused]="paused()"
+  [attr.aria-label]="i18n.t('dashboard.ticker.aria')"
+  (pointerdown)="setPaused(true)"
+  (pointerup)="setPaused(false)"
+  (pointercancel)="setPaused(false)"
+  (pointerleave)="setPaused(false)"
+>
+  <div class="ticker-row news-row">
+    <div class="ticker-track news-track">
+      @for (pass of passes; track pass) {
+        <div class="ticker-group" [attr.aria-hidden]="pass === 1 ? 'true' : null">
+          @for (item of ticker().news; track item.id) {
+            <span class="ticker-item">
+              <span class="ticker-source">{{ item.source }}</span>
+              <span class="ticker-title">{{ item.title }}</span>
+              <span class="ticker-time">{{ relative(item.publishedAt) }}</span>
+            </span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="ticker-row calendar-row">
+    <div class="ticker-track calendar-track">
+      @for (pass of passes; track pass) {
+        <div class="ticker-group" [attr.aria-hidden]="pass === 1 ? 'true' : null">
+          @for (item of ticker().calendar; track item.id) {
+            <span class="ticker-item calendar-item">
+              <span class="currency-chip">
+                <span class="currency-flag" aria-hidden="true">{{ flag(item.currency) }}</span>
+                <span>{{ item.currency }}</span>
+              </span>
+              <span class="ticker-title">{{ item.event }}</span>
+              <span class="calendar-forecast">
+                {{ i18n.t('dashboard.ticker.forecast') }} <strong>{{ item.forecast ?? '—' }}</strong>
+              </span>
+              <span class="ticker-time">{{ clock(item.time) }}</span>
+            </span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>

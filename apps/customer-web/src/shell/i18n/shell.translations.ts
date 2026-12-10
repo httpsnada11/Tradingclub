@@ -1,0 +1,76 @@
+import { Translations } from '../../shared/i18n/languages';
+
+export const shellTranslations: Translations = {
+  en: {
+    'common.appName': 'Tradingclub',
+    'common.retry': 'Retry',
+    'common.loadError': 'Something went wrong. Please try again.',
+    'common.placeholderNote': 'Module scaffold registered — feature delivery comes later.',
+
+    'header.apps': 'Apps',
+    'header.applications': 'Applications',
+    'header.breadcrumb': 'Breadcrumb',
+    'header.closeMenu': 'Close menu',
+    'header.searchApps': 'Search apps',
+    'header.noApps': 'No apps match “{term}”.',
+    'header.appsHint': 'Apps are registered from each module manifest.',
+    'header.home': 'Home',
+    'header.language': 'Language',
+    'header.themeToLight': 'Switch to light theme',
+    'header.themeToDark': 'Switch to dark theme',
+    'header.notifications': 'Notifications',
+    'header.notificationsUnread': 'Notifications ({count} unread)',
+    'header.logout': 'Log out',
+    'header.skipToContent': 'Skip to content',
+
+    'shell.footer.tagline': 'Every trading tool, behind one bot',
+    'shell.footer.nav': 'Footer',
+    'shell.footer.terms': 'Terms of Service',
+    'shell.footer.contact': 'Contact',
+    'shell.footer.disclaimer':
+      'Trading involves significant risk. Past performance is not indicative of future results.',
+    'shell.footer.disclaimerLink': 'Read the full disclaimer',
+    'shell.footer.copyright': '© {year} {app}. All rights reserved.',
+
+    'shell.chat.open': 'Open chat assistant',
+    'shell.chat.close': 'Close chat assistant',
+    'shell.chat.title': 'Chat assistant',
+    'shell.chat.body': 'A team member will be with you shortly. Meanwhile, try the Apps menu.',
+  },
+  ar: {
+    'common.appName': 'Tradingclub',
+    'common.retry': 'إعادة المحاولة',
+    'common.loadError': 'حدث خطأ ما. يُرجى المحاولة مرة أخرى.',
+    'common.placeholderNote': 'تم تسجيل وحدة المكوّن — سيتم تسليم الميزة لاحقًا.',
+
+    'header.apps': 'التطبيقات',
+    'header.applications': 'التطبيقات',
+    'header.breadcrumb': 'مسار التنقل',
+    'header.closeMenu': 'أغلق القائمة',
+    'header.searchApps': 'ابحث عن تطبيق',
+    'header.noApps': 'لا توجد تطبيقات مطابقة لـ «{term}».',
+    'header.appsHint': 'تُسجَّل التطبيقات من بيان كل وحدة.',
+    'header.home': 'الرئيسية',
+    'header.language': 'اللغة',
+    'header.themeToLight': 'التبديل إلى الوضع الفاتح',
+    'header.themeToDark': 'التبديل إلى الوضع الداكن',
+    'header.notifications': 'الإشعارات',
+    'header.notificationsUnread': 'الإشعارات ({count} غير مقروء)',
+    'header.logout': 'تسجيل الخروج',
+    'header.skipToContent': 'تخطَّ إلى المحتوى',
+
+    'shell.footer.tagline': 'كل أدوات التداول، خلف بوت واحد',
+    'shell.footer.nav': 'تذييل الصفحة',
+    'shell.footer.terms': 'شروط الخدمة',
+    'shell.footer.contact': 'اتصل بنا',
+    'shell.footer.disclaimer':
+      'ينطوي التداول على مخاطر كبيرة. الأداء السابق ليس مؤشرًا على النتائج المستقبلية.',
+    'shell.footer.disclaimerLink': 'اقرأ الإخلاء الكامل للمسؤولية',
+    'shell.footer.copyright': '© {year} {app}. جميع الحقوق محفوظة.',
+
+    'shell.chat.open': 'افتح مساعد الدردشة',
+    'shell.chat.close': 'أغلق مساعد الدردشة',
+    'shell.chat.title': 'مساعد الدردشة',
+    'shell.chat.body': 'سيكون أحد أعضاء الفريق معك قريبًا. في أثناء ذلك، جرّب قائمة التطبيقات.',
+  },
+};

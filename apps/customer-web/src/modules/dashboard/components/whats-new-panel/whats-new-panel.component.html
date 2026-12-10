@@ -1,0 +1,73 @@
+<section class="feed-panel" aria-labelledby="whats-new-title">
+  <header class="panel-header">
+    <h2 id="whats-new-title">{{ i18n.t('dashboard.feed.title') }}</h2>
+    @if (status() === 'ready') {
+      <span class="panel-count">{{ items().length }}</span>
+    }
+  </header>
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="feed-skeletons" aria-hidden="true">
+        @for (row of skeletonRows; track row) {
+          <div class="feed-skeleton">
+            <app-skeleton width="42%" height="10px" />
+            <app-skeleton width="88%" height="14px" />
+            <app-skeleton width="64%" height="11px" />
+          </div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <app-state-message
+        tone="error"
+        [title]="i18n.t('dashboard.feed.errorTitle')"
+        [message]="i18n.t('common.loadError')"
+        [actionLabel]="i18n.t('common.retry')"
+        (action)="retry.emit()"
+      />
+    }
+    @default {
+      @if (items().length === 0) {
+        <app-state-message
+          tone="empty"
+          icon="check"
+          [title]="i18n.t('dashboard.feed.emptyTitle')"
+          [message]="i18n.t('dashboard.feed.emptyMessage')"
+        />
+      } @else {
+        <ul
+          class="feed-list"
+          tabindex="0"
+          [attr.aria-label]="i18n.t('dashboard.feed.title')"
+        >
+          @for (item of items(); track item.id) {
+            <li class="feed-item">
+              <div class="feed-meta">
+                <span class="feed-tag" [class.calendar]="item.type === 'calendar'">
+                  {{ i18n.t(item.type === 'calendar' ? 'dashboard.feed.tag.calendar' : 'dashboard.feed.tag.notification') }}
+                </span>
+                <span class="feed-time">{{ relative(item.occurredAt) }}</span>
+              </div>
+              <p class="feed-title">{{ item.title }}</p>
+              <p class="feed-subtitle">{{ item.subtitle }}</p>
+            </li>
+          }
+        </ul>
+
+        @if (moreError()) {
+          <app-state-message
+            tone="error"
+            [title]="i18n.t('common.loadError')"
+            [actionLabel]="i18n.t('common.retry')"
+            (action)="loadMore.emit()"
+          />
+        } @else if (hasMore()) {
+          <button type="button" class="feed-more" (click)="loadMore.emit()" [disabled]="loadingMore()">
+            {{ i18n.t(loadingMore() ? 'dashboard.feed.loadingMore' : 'dashboard.feed.loadMore') }}
+          </button>
+        }
+      }
+    }
+  }
+</section>

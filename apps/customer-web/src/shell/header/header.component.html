@@ -1,0 +1,65 @@
+<header class="app-header">
+  <div class="header-inner">
+    <a class="brand" routerLink="/" [attr.aria-label]="config.appName">
+      <span class="brand-mark" aria-hidden="true">TC</span>
+      <span class="brand-name">{{ config.appName }}</span>
+    </a>
+
+    <div class="header-main">
+      <app-apps-menu />
+
+      <nav class="breadcrumb" [attr.aria-label]="i18n.t('header.breadcrumb')">
+        <span class="breadcrumb-prefix">{{ config.appName }}</span>
+        <app-icon name="chevron-right" [size]="14" />
+        <span class="breadcrumb-current" aria-current="page">{{ breadcrumb() }}</span>
+      </nav>
+    </div>
+
+    <div class="header-actions">
+      <label class="language">
+        <span class="sr-only">{{ i18n.t('header.language') }}</span>
+        <app-icon name="globe" [size]="16" />
+        <select
+          [value]="i18n.language()"
+          [attr.aria-label]="i18n.t('header.language')"
+          (change)="onLanguageChange($event)"
+        >
+          @for (language of languages; track language.code) {
+            <option [value]="language.code" [selected]="language.code === i18n.language()">
+              {{ language.code.toUpperCase() }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <button
+        type="button"
+        class="icon-button theme-toggle"
+        (click)="toggleTheme()"
+        [attr.aria-label]="i18n.t(theme.theme() === 'tokyo-night' ? 'header.themeToLight' : 'header.themeToDark')"
+      >
+        <app-icon [name]="theme.theme() === 'tokyo-night' ? 'sun' : 'moon'" [size]="18" />
+      </button>
+
+      <button
+        type="button"
+        class="icon-button notification"
+        [attr.aria-label]="i18n.t('header.notificationsUnread', { count: unreadNotifications() })"
+      >
+        <app-icon name="bell" [size]="18" />
+        @if (unreadNotifications() > 0) {
+          <span class="notification-badge">{{ notificationBadge() }}</span>
+        }
+      </button>
+
+      <div class="user">
+        <span class="avatar" aria-hidden="true">{{ userInitials() }}</span>
+        <span class="user-name">{{ auth.user()?.fullName }}</span>
+      </div>
+
+      <button type="button" class="icon-button logout" (click)="logout()" [attr.aria-label]="i18n.t('header.logout')">
+        <app-icon name="logout" [size]="18" />
+      </button>
+    </div>
+  </div>
+</header>

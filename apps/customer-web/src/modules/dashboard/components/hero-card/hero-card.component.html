@@ -1,0 +1,13 @@
+<section class="hero">
+  <div class="hero-copy">
+    <p class="hero-date">{{ dateLabel() }}</p>
+    <h1 class="hero-title">
+      {{ i18n.t('dashboard.hero.welcome') }} <span class="hero-name">{{ summary().firstName }}</span>
+    </h1>
+    <p class="hero-subtitle">{{ i18n.t('dashboard.hero.subtitle') }}</p>
+  </div>
+
+  <div class="hero-visual">
+    <app-dotted-globe />
+  </div>
+</section>

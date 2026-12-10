@@ -1,0 +1,27 @@
+<footer class="app-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a class="brand" routerLink="/" [attr.aria-label]="config.appName">
+        <span class="brand-mark" aria-hidden="true">TC</span>
+        <span class="brand-name">{{ config.appName }}</span>
+      </a>
+      <p class="tagline">{{ i18n.t(config.taglineKey) }}</p>
+    </div>
+
+    <nav class="footer-links" [attr.aria-label]="i18n.t('shell.footer.nav')">
+      @for (link of config.footerLinks; track link.labelKey) {
+        <a [href]="link.href">{{ i18n.t(link.labelKey) }}</a>
+      }
+    </nav>
+  </div>
+
+  <p class="disclaimer">
+    <span class="disclaimer-icon"><app-icon name="alert" [size]="14" /></span>
+    <span>{{ i18n.t('shell.footer.disclaimer') }}</span>
+    <a [href]="config.disclaimerUrl">{{ i18n.t('shell.footer.disclaimerLink') }}</a>
+  </p>
+
+  <p class="copyright">
+    {{ i18n.t('shell.footer.copyright', { year: year, app: config.appName }) }}
+  </p>
+</footer>
