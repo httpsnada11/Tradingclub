@@ -1,0 +1,11 @@
+@MyBackend_HostAddress = http://localhost:5280
+
+GET {{MyBackend_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{MyBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

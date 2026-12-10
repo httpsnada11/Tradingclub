@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Angular
+.angular/
+dist/
+out/
+build/
+*.tsbuildinfo
+
+# .NET / Backend build artifacts
+bin/
+obj/
+*.user
+*.suo
+
+# Environment & secrets
+.env
+.env*.local
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

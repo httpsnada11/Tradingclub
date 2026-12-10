@@ -1,0 +1,40 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-name">X-MARKETS</span>
+      <span class="badge info">ADMIN</span>
+    </div>
+
+    <nav class="nav">
+      @for (item of navItems; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: item.exact }"
+          class="nav-link"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <div>Operations Portal</div>
+      <div class="muted">Environment: Local</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="muted">X-MARKETS / <span class="text-strong">Admin &amp; Operations</span></div>
+      <div class="topbar-right">
+        <span class="badge success">System Nominal</span>
+        <span class="muted">ops&#64;x-markets.local</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

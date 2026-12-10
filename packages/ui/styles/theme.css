@@ -1,0 +1,69 @@
+/* Shared X-MARKETS Theme Tokens
+ * Admin: Tokyo Night (dark) / Tokyo Night Light (light)
+ * Customer: Solarized Dark (dark) / Solarized Light (light)
+ */
+
+:root,
+[data-theme="tokyo-night"] {
+  --bg-primary: #1a1b26;
+  --bg-surface: #24283b;
+  --bg-elevated: #292e42;
+  --border-subtle: #3b4261;
+  --text-primary: #c0caf5;
+  --text-secondary: #a9b1d6;
+  --text-muted: #565f89;
+  --accent: #7aa2f7;
+  --accent-hover: #89b4fa;
+  --success: #9ece6a;
+  --warning: #e0af68;
+  --danger: #f7768e;
+  --info: #7dcfff;
+}
+
+[data-theme="tokyo-night-light"] {
+  --bg-primary: #d5d6db;
+  --bg-surface: #e1e2e7;
+  --bg-elevated: #e9e9ed;
+  --border-subtle: #b4b5b9;
+  --text-primary: #343b58;
+  --text-secondary: #4c505e;
+  --text-muted: #6c6e75;
+  --accent: #34548a;
+  --accent-hover: #2959aa;
+  --success: #485e30;
+  --warning: #8f5e15;
+  --danger: #8c4351;
+  --info: #0f4b6e;
+}
+
+[data-theme="solarized-dark"] {
+  --bg-primary: #002b36;
+  --bg-surface: #073642;
+  --bg-elevated: #0b414f;
+  --border-subtle: #586e75;
+  --text-primary: #93a1a1;
+  --text-secondary: #839496;
+  --text-muted: #657b83;
+  --accent: #268bd2;
+  --accent-hover: #2aa198;
+  --success: #859900;
+  --warning: #b58900;
+  --danger: #dc322f;
+  --info: #2aa198;
+}
+
+[data-theme="solarized-light"] {
+  --bg-primary: #fdf6e3;
+  --bg-surface: #eee8d5;
+  --bg-elevated: #e6dfc8;
+  --border-subtle: #93a1a1;
+  --text-primary: #586e75;
+  --text-secondary: #657b83;
+  --text-muted: #839496;
+  --accent: #268bd2;
+  --accent-hover: #2aa198;
+  --success: #859900;
+  --warning: #b58900;
+  --danger: #dc322f;
+  --info: #2aa198;
+}
