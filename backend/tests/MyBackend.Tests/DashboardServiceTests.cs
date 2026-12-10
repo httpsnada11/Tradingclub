@@ -1,3 +1,4 @@
+using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard.Application;
 using MyBackend.Modules.Dashboard.Domain;
 using MyBackend.Modules.Dashboard.Domain.Ports;
@@ -95,7 +96,7 @@ public class DashboardServiceTests
         return new DashboardService(
             new StubBrokerStatusProvider(),
             new StubNewsProvider(),
-            new StubEconomicCalendarProvider(),
+            new StubCalendarFeed(),
             feed ?? new RecordingFeedProvider(),
             events ?? new RecordingEventsProvider(),
             bus ?? new InProcessEventBus(),
@@ -124,12 +125,14 @@ public class DashboardServiceTests
             });
     }
 
-    private sealed class StubEconomicCalendarProvider : IEconomicCalendarProvider
+    private sealed class StubCalendarFeed : ICalendarFeed
     {
-        public Task<IReadOnlyList<EconomicCalendarItem>> GetUpcomingAsync(int take, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<EconomicCalendarItem>>(new[]
+        public Task<IReadOnlyList<EconomicCalendarEvent>> GetUpcomingAsync(
+            int take,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<EconomicCalendarEvent>>(new[]
             {
-                new EconomicCalendarItem("econ-1", "USD", "CPI", "0.3%", Now.AddHours(1)),
+                new EconomicCalendarEvent("econ-1", "USD", "CPI", "0.3%", Now.AddHours(1)),
             });
     }
 

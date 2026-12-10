@@ -1,10 +1,15 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using MyBackend.Modules;
+using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Shared;
+using MyBackend.Shared.Modules;
 using MyBackend.Shared.Security;
 using Xunit;
 
@@ -20,12 +25,17 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddPlatformShared();
+        builder.Services.AddCalendarModule();
         builder.Services.AddDashboardModule();
+        builder.Services.AddSingleton(new ModuleRegistry(
+            new[] { DashboardModule.Manifest, CalendarModule.Manifest }
+                .Concat(ScaffoldModuleCatalog.Manifests)));
 
         _app = builder.Build();
         _app.UseRouting();
         _app.UseMiddleware<AuthMiddleware>();
         _app.UseAuthorization();
+        _app.MapModuleCatalog();
         _app.MapDashboardModule();
         _app.MapGroup("/api/admin/dashboard")
             .RequireAuthorization(AuthorizationPolicies.AdminOnly)
@@ -102,6 +112,51 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
         var response = await _client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Module_catalog_requires_a_customer_token()
+    {
+        var response = await _client.GetAsync("/api/modules");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_token_gets_403_on_module_catalog()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/modules");
+        AddToken(request, "admin-1", "Ops User", UserRoles.Admin, UserAudiences.Admin);
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Module_catalog_returns_available_and_locked_modules()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/modules");
+        AddToken(request, "user-1", "Jordan Avery", UserRoles.Customer, UserAudiences.Customer);
+
+        var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var modules = document.RootElement.EnumerateArray().ToList();
+
+        Assert.Equal(22, modules.Count);
+
+        Assert.Contains(modules, module =>
+            module.GetProperty("id").GetString() == "dashboard" &&
+            module.GetProperty("state").GetString() == ModuleAccessState.Available);
+
+        var telegram = Assert.Single(
+            modules,
+            module => module.GetProperty("id").GetString() == "telegram-access");
+
+        Assert.Equal(ModuleAccessState.Locked, telegram.GetProperty("state").GetString());
+        Assert.Equal(ModuleLockReason.UpgradeRequired, telegram.GetProperty("reason").GetString());
     }
 
     private static void AddToken(

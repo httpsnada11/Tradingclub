@@ -1,9 +1,6 @@
-using MyBackend.Modules.Dashboard.Domain;
-using MyBackend.Modules.Dashboard.Domain.Ports;
+namespace MyBackend.Modules.Calendar.Infrastructure;
 
-namespace MyBackend.Modules.Dashboard.Infrastructure;
-
-public sealed class InMemoryEconomicCalendarProvider : IEconomicCalendarProvider
+internal sealed class InMemoryCalendarFeed : ICalendarFeed
 {
     private static readonly (string Currency, string Event, string? Forecast, int MinutesFromNow)[] Items =
     {
@@ -17,17 +14,19 @@ public sealed class InMemoryEconomicCalendarProvider : IEconomicCalendarProvider
 
     private readonly TimeProvider _clock;
 
-    public InMemoryEconomicCalendarProvider(TimeProvider clock)
+    public InMemoryCalendarFeed(TimeProvider clock)
     {
         _clock = clock;
     }
 
-    public Task<IReadOnlyList<EconomicCalendarItem>> GetUpcomingAsync(int take, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<EconomicCalendarEvent>> GetUpcomingAsync(
+        int take,
+        CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow();
         var items = Items
             .Take(Math.Max(0, take))
-            .Select((item, index) => new EconomicCalendarItem(
+            .Select((item, index) => new EconomicCalendarEvent(
                 $"econ-{index + 1}",
                 item.Currency,
                 item.Event,
@@ -35,6 +34,6 @@ public sealed class InMemoryEconomicCalendarProvider : IEconomicCalendarProvider
                 now.AddMinutes(item.MinutesFromNow)))
             .ToList();
 
-        return Task.FromResult<IReadOnlyList<EconomicCalendarItem>>(items);
+        return Task.FromResult<IReadOnlyList<EconomicCalendarEvent>>(items);
     }
 }

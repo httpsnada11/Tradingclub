@@ -1,3 +1,4 @@
+using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard.Domain;
 using MyBackend.Modules.Dashboard.Domain.Ports;
 using MyBackend.Shared.Events;
@@ -12,7 +13,7 @@ public sealed class DashboardService : IDashboardService
 
     private readonly IBrokerStatusProvider _brokerStatus;
     private readonly INewsProvider _news;
-    private readonly IEconomicCalendarProvider _economicCalendar;
+    private readonly ICalendarFeed _calendar;
     private readonly IFeedProvider _feed;
     private readonly IUpcomingEventsProvider _upcomingEvents;
     private readonly IEventBus _eventBus;
@@ -21,7 +22,7 @@ public sealed class DashboardService : IDashboardService
     public DashboardService(
         IBrokerStatusProvider brokerStatus,
         INewsProvider news,
-        IEconomicCalendarProvider economicCalendar,
+        ICalendarFeed calendar,
         IFeedProvider feed,
         IUpcomingEventsProvider upcomingEvents,
         IEventBus eventBus,
@@ -29,7 +30,7 @@ public sealed class DashboardService : IDashboardService
     {
         _brokerStatus = brokerStatus;
         _news = news;
-        _economicCalendar = economicCalendar;
+        _calendar = calendar;
         _feed = feed;
         _upcomingEvents = upcomingEvents;
         _eventBus = eventBus;
@@ -52,11 +53,20 @@ public sealed class DashboardService : IDashboardService
     public async Task<DashboardTicker> GetTickerAsync(CancellationToken cancellationToken)
     {
         var newsTask = _news.GetHeadlinesAsync(TickerTake, cancellationToken);
-        var calendarTask = _economicCalendar.GetUpcomingAsync(TickerTake, cancellationToken);
+        var calendarTask = _calendar.GetUpcomingAsync(TickerTake, cancellationToken);
 
         await Task.WhenAll(newsTask, calendarTask);
 
-        return new DashboardTicker(await newsTask, await calendarTask);
+        var calendar = (await calendarTask)
+            .Select(item => new EconomicCalendarItem(
+                item.Id,
+                item.Currency,
+                item.Event,
+                item.Forecast,
+                item.Time))
+            .ToList();
+
+        return new DashboardTicker(await newsTask, calendar);
     }
 
     public Task<FeedPage> GetFeedAsync(int page, int pageSize, CancellationToken cancellationToken)

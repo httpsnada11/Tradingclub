@@ -17,19 +17,18 @@ public static class DashboardModule
 
     public static ModuleManifest Manifest { get; } = new(
         Id,
-        "Dashboard",
-        "dashboard",
         "/dashboard",
+        "module.dashboard.name",
+        "module.dashboard.description",
+        "dashboard",
         ModuleLayout.AppShell,
-        Array.Empty<string>(),
-        Enabled: true,
-        Description: "Your trading club home base: news, calendar, events and shortcuts.");
+        Order: 1,
+        Enabled: true);
 
     public static IServiceCollection AddDashboardModule(this IServiceCollection services)
     {
         services.AddSingleton<IBrokerStatusProvider, InMemoryBrokerStatusProvider>();
         services.AddSingleton<INewsProvider, InMemoryNewsProvider>();
-        services.AddSingleton<IEconomicCalendarProvider, InMemoryEconomicCalendarProvider>();
         services.AddSingleton<IFeedProvider, InMemoryFeedProvider>();
         services.AddSingleton<IUpcomingEventsProvider, InMemoryUpcomingEventsProvider>();
         services.AddScoped<IDashboardService, DashboardService>();

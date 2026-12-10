@@ -1,3 +1,5 @@
+using MyBackend.Modules;
+using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
@@ -8,12 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddPlatformShared();
 
+builder.Services.AddCalendarModule();
 builder.Services.AddDashboardModule();
 
-builder.Services.AddSingleton(new ModuleRegistry(new[]
-{
-    DashboardModule.Manifest,
-}));
+builder.Services.AddSingleton(new ModuleRegistry(
+    new[] { DashboardModule.Manifest, CalendarModule.Manifest }
+        .Concat(ScaffoldModuleCatalog.Manifests)));
 
 var app = builder.Build();
 

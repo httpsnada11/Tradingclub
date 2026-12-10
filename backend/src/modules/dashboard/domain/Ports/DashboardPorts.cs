@@ -12,11 +12,6 @@ public interface INewsProvider
     Task<IReadOnlyList<NewsHeadline>> GetHeadlinesAsync(int take, CancellationToken cancellationToken);
 }
 
-public interface IEconomicCalendarProvider
-{
-    Task<IReadOnlyList<EconomicCalendarItem>> GetUpcomingAsync(int take, CancellationToken cancellationToken);
-}
-
 public interface IFeedProvider
 {
     Task<FeedPage> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken);

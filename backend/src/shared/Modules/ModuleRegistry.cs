@@ -1,4 +1,4 @@
-namespace MyBackend.Shared.Modules;
+﻿namespace MyBackend.Shared.Modules;
 
 /// <summary>
 /// Central catalogue of modules. The composition root builds it once from each
@@ -10,7 +10,7 @@ public sealed class ModuleRegistry
 
     public ModuleRegistry(IEnumerable<ModuleManifest> modules)
     {
-        _modules = modules.ToList();
+        _modules = modules.OrderBy(module => module.Order).ToList();
     }
 
     public IReadOnlyList<ModuleManifest> All => _modules;
