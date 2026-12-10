@@ -15,7 +15,7 @@ import { IconComponent, IconName } from '../icon/icon.component';
         </span>
         <h1>{{ i18n.t(titleKey()) }}</h1>
         <p>{{ i18n.t(descriptionKey()) }}</p>
-        <span class="placeholder-note">{{ i18n.t('common.placeholderNote') }}</span>
+        <span class="placeholder-note">{{ i18n.t('common.comingSoon') }}</span>
       </div>
     </section>
   `,

@@ -2,10 +2,9 @@ import { Translations } from '../../../shared/i18n/languages';
 
 export const tradingAiTranslations: Translations = {
   en: {
-    'module.trading-ai.name': 'Trading AI',
-    'module.trading-ai.description': 'Ask the assistant about setups and risk.',
-    'module.trading-ai.pageDescription':
-      'The assistant will answer questions about setups, risk and market structure here.',
+    'module.trading-ai.name': 'Trading AI Assistance',
+    'module.trading-ai.description':
+      'AI trading co-pilot — ask about your trades, setups and risk in plain language.',
   },
   ar: {
     'module.trading-ai.name': 'الذكاء الاصطناعي للتداول',

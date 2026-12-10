@@ -10,7 +10,7 @@ import { ModulePlaceholderComponent } from '../../../shared/ui/placeholder/modul
     <app-module-placeholder
       icon="journal"
       titleKey="module.journal.name"
-      descriptionKey="module.journal.pageDescription"
+      descriptionKey="module.journal.description"
     />
   `,
 })

@@ -3,9 +3,8 @@ import { Translations } from '../../../shared/i18n/languages';
 export const calendarTranslations: Translations = {
   en: {
     'module.calendar.name': 'Calendar',
-    'module.calendar.description': 'Economic events and club sessions.',
-    'module.calendar.pageDescription':
-      'Economic releases, central-bank decisions and club events will be scheduled here.',
+    'module.calendar.description':
+      'High-impact economic events, forecasts and prior readings across currencies.',
   },
   ar: {
     'module.calendar.name': 'التقويم',

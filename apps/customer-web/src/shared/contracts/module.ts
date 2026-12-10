@@ -1,17 +1,19 @@
 import type { Type } from '@angular/core';
 import type { IconName } from '../ui/icon/icon.component';
 
-export type ModuleLayout = 'app-shell' | 'bare';
+export type ModuleLayout = 'app-shell' | 'app-shell-immersive' | 'bare';
 
 export interface ModuleManifest {
   id: string;
-  name: string;
-  icon: IconName;
   route: string;
+  nameKey: string;
+  descriptionKey: string;
+  icon: IconName;
   layout: ModuleLayout;
-  requiredPermissions: string[];
+  order: number;
+  entitlement?: string;
+  permissions?: readonly string[];
   enabled: boolean;
-  description?: string;
 }
 
 export interface ModuleRegistration {

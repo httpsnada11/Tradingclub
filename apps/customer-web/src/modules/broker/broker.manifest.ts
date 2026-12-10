@@ -2,11 +2,11 @@ import { ModuleManifest } from '../../shared/contracts/module';
 
 export const BROKER_MANIFEST: ModuleManifest = {
   id: 'broker',
-  name: 'Broker',
-  icon: 'broker',
   route: '/broker',
+  nameKey: 'module.broker.name',
+  descriptionKey: 'module.broker.description',
+  icon: 'broker',
   layout: 'app-shell',
-  requiredPermissions: [],
-  enabled: true,
-  description: 'Connect and verify your broker account.',
+  order: 999,
+  enabled: false,
 };

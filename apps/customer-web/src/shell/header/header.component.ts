@@ -43,7 +43,7 @@ export class HeaderComponent {
     this.i18n.language();
     const manifest = this.registry.currentForUrl(this.currentUrl());
     return manifest
-      ? this.i18n.t(`module.${manifest.id}.name`, undefined, manifest.name)
+      ? this.i18n.t(manifest.nameKey)
       : this.i18n.t('header.home');
   });
 

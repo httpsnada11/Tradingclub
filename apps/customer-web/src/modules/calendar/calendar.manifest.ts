@@ -2,11 +2,11 @@ import { ModuleManifest } from '../../shared/contracts/module';
 
 export const CALENDAR_MANIFEST: ModuleManifest = {
   id: 'calendar',
-  name: 'Calendar',
-  icon: 'calendar',
   route: '/calendar',
+  nameKey: 'module.calendar.name',
+  descriptionKey: 'module.calendar.description',
+  icon: 'calendar',
   layout: 'app-shell',
-  requiredPermissions: [],
+  order: 15,
   enabled: true,
-  description: 'Economic events and club sessions.',
 };

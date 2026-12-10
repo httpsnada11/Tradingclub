@@ -10,7 +10,7 @@ import { ModulePlaceholderComponent } from '../../../shared/ui/placeholder/modul
     <app-module-placeholder
       icon="sparkles"
       titleKey="module.trading-ai.name"
-      descriptionKey="module.trading-ai.pageDescription"
+      descriptionKey="module.trading-ai.description"
     />
   `,
 })

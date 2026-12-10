@@ -2,11 +2,11 @@ import { ModuleManifest } from '../../shared/contracts/module';
 
 export const DASHBOARD_MANIFEST: ModuleManifest = {
   id: 'dashboard',
-  name: 'Dashboard',
-  icon: 'dashboard',
   route: '/dashboard',
+  nameKey: 'module.dashboard.name',
+  descriptionKey: 'module.dashboard.description',
+  icon: 'dashboard',
   layout: 'app-shell',
-  requiredPermissions: [],
+  order: 1,
   enabled: true,
-  description: 'News, calendar and your day at a glance.',
 };

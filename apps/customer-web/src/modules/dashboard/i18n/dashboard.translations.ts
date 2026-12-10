@@ -3,7 +3,8 @@ import { Translations } from '../../../shared/i18n/languages';
 export const dashboardTranslations: Translations = {
   en: {
     'module.dashboard.name': 'Dashboard',
-    'module.dashboard.description': 'News, calendar and your day at a glance.',
+    'module.dashboard.description':
+      'Your trading club home base: news, calendar, events and shortcuts.',
 
     'dashboard.ticker.aria': 'Live headlines and economic calendar',
     'dashboard.ticker.forecast': 'Forecast',
