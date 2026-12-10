@@ -5,7 +5,7 @@
     class="apps-trigger touch-target"
     [class.open]="open()"
     [attr.aria-expanded]="open()"
-    aria-haspopup="menu"
+    aria-haspopup="dialog"
     (click)="toggle()"
     (keydown)="onTriggerKeydown($event)"
   >
@@ -20,12 +20,16 @@
     <div
       #panel
       class="apps-panel"
-      role="menu"
-      [attr.aria-label]="i18n.t('header.applications')"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="apps-panel-title"
       (keydown)="onPanelKeydown($event)"
     >
-      <div class="apps-mobile-head">
-        <span class="apps-mobile-title">{{ i18n.t('header.applications') }}</span>
+      <div class="apps-head">
+        <div class="apps-heading">
+          <h2 id="apps-panel-title">{{ i18n.t('header.appsTitle') }}</h2>
+          <span class="apps-count">{{ i18n.t('header.appsCount', { count: appsCount() }) }}</span>
+        </div>
         <button
           type="button"
           class="apps-close touch-target"
@@ -47,29 +51,54 @@
         />
       </div>
 
-      <div class="apps-grid">
-        @for (module of modules(); track module.id) {
-          <a
-            role="menuitem"
-            tabindex="-1"
-            class="app-item"
-            [routerLink]="module.route"
-            routerLinkActive="active"
-            (click)="close()"
-          >
-            <span class="app-icon">
-              <app-icon [name]="module.icon" [size]="18" />
-            </span>
-            <span class="app-text">
-              <span class="app-name">{{ moduleName(module) }}</span>
-              @if (moduleDescription(module)) {
-                <span class="app-desc">{{ moduleDescription(module) }}</span>
-              }
-            </span>
-          </a>
-        } @empty {
-          <p class="apps-empty">{{ i18n.t('header.noApps', { term: search() }) }}</p>
-        }
+      <div class="apps-scroll">
+        <div class="apps-grid">
+          @for (module of modules(); track module.id) {
+            @if (isLocked(module)) {
+              <button
+                type="button"
+                data-app-item
+                tabindex="-1"
+                class="app-item app-item--locked"
+                [attr.aria-label]="moduleName(module) + ' — ' + i18n.t('header.locked')"
+                (click)="openLocked(module)"
+              >
+                <app-icon class="app-watermark" [name]="module.icon" [size]="96" />
+                <span class="app-lock">
+                  <app-icon name="lock" [size]="11" />
+                  <span>{{ i18n.t('header.locked') }}</span>
+                </span>
+                <span class="app-icon">
+                  <app-icon [name]="module.icon" [size]="18" />
+                </span>
+                <span class="app-text">
+                  <span class="app-name">{{ moduleName(module) }}</span>
+                  <span class="app-desc">{{ moduleDescription(module) }}</span>
+                </span>
+              </button>
+            } @else {
+              <a
+                data-app-item
+                tabindex="-1"
+                class="app-item"
+                [routerLink]="module.route"
+                routerLinkActive="active"
+                (click)="close()"
+              >
+                <app-icon class="app-watermark" [name]="module.icon" [size]="96" />
+                <span class="app-icon">
+                  <app-icon [name]="module.icon" [size]="18" />
+                </span>
+                <span class="app-text">
+                  <span class="app-name">{{ moduleName(module) }}</span>
+                  <span class="app-desc">{{ moduleDescription(module) }}</span>
+                </span>
+              </a>
+            }
+          } @empty {
+            <p class="apps-empty">{{ i18n.t('header.noApps', { term: search() }) }}</p>
+          }
+        </div>
       </div>
 
       <div class="apps-mobile-actions">
@@ -105,7 +134,43 @@
         </button>
       </div>
 
-      <p class="apps-footer">{{ i18n.t('header.appsHint') }}</p>
+    </div>
+  }
+
+  @if (lockedModule(); as module) {
+    <div class="apps-dialog-backdrop" (click)="closeLocked()"></div>
+    <div
+      #lockedDialog
+      class="apps-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="locked-dialog-title"
+      aria-describedby="locked-dialog-body"
+      (keydown)="onDialogKeydown($event)"
+    >
+      <span class="apps-dialog-icon">
+        <app-icon name="lock" [size]="22" />
+      </span>
+      <h3 id="locked-dialog-title">{{ i18n.t('header.lockedTitle') }}</h3>
+      <p id="locked-dialog-body">
+        {{ i18n.t('header.lockedMessage', { app: moduleName(module) }) }}
+      </p>
+      <div class="apps-dialog-actions">
+        <button type="button" class="dialog-button primary" data-dialog-primary (click)="closeLocked()">
+          {{ i18n.t('header.upgrade') }}
+        </button>
+        <button type="button" class="dialog-button" (click)="closeLocked()">
+          {{ i18n.t('header.maybeLater') }}
+        </button>
+      </div>
+      <button
+        type="button"
+        class="dialog-close touch-target"
+        [attr.aria-label]="i18n.t('header.closeDialog')"
+        (click)="closeLocked()"
+      >
+        <app-icon name="close" [size]="18" />
+      </button>
     </div>
   }
 </div>
