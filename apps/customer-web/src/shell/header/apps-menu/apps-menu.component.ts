@@ -13,7 +13,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 import { ModuleAccessService } from '../../../modules/registry/module-access.service';
 import { ModuleRegistry } from '../../../modules/registry/module-registry';
-import { AuthService } from '../../../shared/auth/auth.service';
+import { AuthService } from '../../../app/core/auth.service';
 import { ModuleManifest } from '../../../shared/contracts/module';
 import { I18nService } from '../../../shared/i18n/i18n.service';
 import { LanguageCode } from '../../../shared/i18n/languages';
@@ -139,9 +139,8 @@ export class AppsMenuComponent {
   }
 
   protected logout(): void {
-    this.auth.logout();
     this.close();
-    void this.router.navigateByUrl('/');
+    this.auth.logout();
   }
 
   protected onTriggerKeydown(event: KeyboardEvent): void {

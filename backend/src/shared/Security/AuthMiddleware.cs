@@ -1,20 +1,10 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
+using Microsoft.IdentityModel.Tokens;
 
 namespace MyBackend.Shared.Security;
 
-/// <summary>
-/// Placeholder auth for the modular monolith. It trusts the demo headers the web
-/// client sends and can be swapped for real token validation without touching
-/// any module: modules only depend on <see cref="ICurrentUser"/>.
-/// </summary>
 public sealed class AuthMiddleware
 {
-    private const string UserIdHeader = "X-User-Id";
-    private const string UserNameHeader = "X-User-Name";
-    private const string UserRoleHeader = "X-User-Role";
-    private const string UserAudienceHeader = "X-User-Audience";
-    private const string ClaimsIssuer = "DemoHeaders";
-
     private readonly RequestDelegate _next;
 
     public AuthMiddleware(RequestDelegate next)
@@ -24,38 +14,17 @@ public sealed class AuthMiddleware
 
     public async Task InvokeAsync(HttpContext context, CurrentUser currentUser)
     {
-        if (!context.Request.Path.StartsWithSegments("/api"))
+        if (context.User?.Identity?.IsAuthenticated == true)
         {
-            await _next(context);
-            return;
-        }
-
-        var userId = context.Request.Headers[UserIdHeader].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { error = $"Missing {UserIdHeader} header." });
-            return;
-        }
-
-        var displayName = context.Request.Headers[UserNameHeader].FirstOrDefault();
-        var role = context.Request.Headers[UserRoleHeader].FirstOrDefault();
-        var audience = context.Request.Headers[UserAudienceHeader].FirstOrDefault();
-        currentUser.SignIn(
-            userId,
-            string.IsNullOrWhiteSpace(displayName) ? "Trader" : displayName,
-            string.IsNullOrWhiteSpace(role) ? UserRoles.Customer : role,
-            string.IsNullOrWhiteSpace(audience) ? null : audience);
-
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(
-            new[]
+            var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue("sub") ?? string.Empty;
+            var name = context.User.FindFirstValue(ClaimTypes.Name) ?? "User";
+            var role = context.User.FindFirstValue(ClaimTypes.Role) ?? UserRoles.Customer;
+            var audience = context.User.FindFirstValue("audience") ?? role;
+            if (!string.IsNullOrWhiteSpace(userId))
             {
-                new Claim(ClaimTypes.NameIdentifier, currentUser.UserId),
-                new Claim(ClaimTypes.Name, currentUser.DisplayName),
-                new Claim(ClaimTypes.Role, currentUser.Role),
-                new Claim("aud", currentUser.Audience),
-            },
-            authenticationType: ClaimsIssuer));
+                currentUser.SignIn(userId, name, role, audience);
+            }
+        }
 
         await _next(context);
     }

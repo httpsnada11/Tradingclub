@@ -3,7 +3,7 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { ModuleRegistry } from '../../modules/registry/module-registry';
-import { AuthService } from '../../shared/auth/auth.service';
+import { AuthService } from '../../app/core/auth.service';
 import { APP_CONFIG } from '../../shared/config/app-config';
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { LanguageCode } from '../../shared/i18n/languages';
@@ -76,6 +76,5 @@ export class HeaderComponent {
 
   protected logout(): void {
     this.auth.logout();
-    void this.router.navigateByUrl('/');
   }
 }

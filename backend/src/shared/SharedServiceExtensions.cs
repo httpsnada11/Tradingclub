@@ -7,9 +7,9 @@ namespace MyBackend.Shared;
 
 public static class SharedServiceExtensions
 {
-    public static IServiceCollection AddPlatformShared(this IServiceCollection services)
+    public static IServiceCollection AddPlatformShared(this IServiceCollection services, IConfiguration config)
     {
-        services.AddSharedSecurity();
+        services.AddSharedSecurity(config);
         services.AddSingleton<IAuditLog, InMemoryAuditLog>();
         services.AddSingleton<IEventBus, InProcessEventBus>();
         services.AddSingleton(TimeProvider.System);

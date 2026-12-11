@@ -13,6 +13,7 @@ build/
 # .NET / Backend build artifacts
 bin/
 obj/
+artifacts/
 *.user
 *.suo
 

@@ -52,6 +52,10 @@ public class User
     [Column("status")]
     public UserStatus Status { get; set; } = UserStatus.ACTIVE;
 
+    [Required]
+    [Column("role")]
+    public string Role { get; set; } = "customer";
+
     [Column("last_login_at")]
     public DateTime? LastLoginAt { get; set; }
 
