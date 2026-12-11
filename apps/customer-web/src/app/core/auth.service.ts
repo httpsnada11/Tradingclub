@@ -56,7 +56,7 @@ export class AuthService {
     phoneNumber?: string;
     password: string;
   }) {
-    return this.http.post<AuthResponse>(`${this.apiBase}/register`, payload).pipe(tap((res) => this.persist(res)));
+    return this.http.post<{ user: AuthUser }>(`${this.apiBase}/register`, payload);
   }
 
   login(payload: { email: string; password: string; keepSignedIn: boolean }) {

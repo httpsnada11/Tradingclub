@@ -2,6 +2,7 @@ import { Component, Input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { COUNTRIES, Country } from '../core/countries';
 
 @Component({
   selector: 'app-auth',
@@ -25,14 +26,14 @@ import { AuthService } from '../core/auth.service';
             <button
               type="button"
               [class.active]="mode() === 'signin'"
-              (click)="mode.set('signin'); errorMsg.set('')"
+              (click)="mode.set('signin'); errorMsg.set(''); successMsg.set('')"
             >
               Sign in
             </button>
             <button
               type="button"
               [class.active]="mode() === 'signup'"
-              (click)="mode.set('signup'); errorMsg.set('')"
+              (click)="mode.set('signup'); errorMsg.set(''); successMsg.set('')"
             >
               Create account
             </button>
@@ -65,6 +66,7 @@ import { AuthService } from '../core/auth.service';
               placeholder="Your name"
               [(ngModel)]="fullName"
               name="fullName"
+              maxlength="80"
               required
             />
           }
@@ -74,13 +76,29 @@ import { AuthService } from '../core/auth.service';
             placeholder="demo&#64;xmpclub.ai"
             [(ngModel)]="email"
             name="email"
+            maxlength="254"
             required
           />
 
           @if (mode() === 'signup') {
             <div class="two-col">
-              <input type="text" placeholder="Country" [(ngModel)]="country" name="country" />
-              <input type="text" placeholder="Phone number" [(ngModel)]="phoneNumber" name="phoneNumber" />
+              <select [(ngModel)]="selectedCountryCode" name="country" class="country-select">
+                @for (c of countries; track c.code) {
+                  <option [value]="c.code">{{ c.name }} ({{ c.dial }})</option>
+                }
+              </select>
+
+              <div class="phone-wrap">
+                <span class="dial-code">{{ selectedCountry.dial }}</span>
+                <input
+                  type="tel"
+                  inputmode="numeric"
+                  placeholder="Phone number"
+                  [(ngModel)]="phoneNumber"
+                  name="phoneNumber"
+                  maxlength="15"
+                />
+              </div>
             </div>
           }
 
@@ -90,6 +108,8 @@ import { AuthService } from '../core/auth.service';
               placeholder="Password"
               [(ngModel)]="password"
               name="password"
+              minlength="10"
+              maxlength="128"
               required
             />
             <button type="button" class="eye-btn" (click)="showPassword.set(!showPassword())">
@@ -98,14 +118,21 @@ import { AuthService } from '../core/auth.service';
           </div>
 
           @if (mode() === 'signup') {
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              placeholder="Confirm password"
+              [(ngModel)]="confirmPassword"
+              name="confirmPassword"
+              required
+            />
             <div class="pw-strength">
               <div class="bars">
                 <span [class.filled]="password.length >= 4"></span>
-                <span [class.filled]="password.length >= 7"></span>
-                <span [class.filled]="password.length >= 10"></span>
-                <span [class.filled]="password.length >= 13"></span>
+                <span [class.filled]="password.length >= 8"></span>
+                <span [class.filled]="password.length >= 12"></span>
+                <span [class.filled]="password.length >= 16"></span>
               </div>
-              <span class="pw-hint">{{ password.length >= 10 ? 'Good' : 'At least 10 characters' }}</span>
+              <span class="pw-hint">{{ password.length >= 12 ? 'Good' : 'At least 12 characters' }}</span>
             </div>
           }
 
@@ -121,6 +148,10 @@ import { AuthService } from '../core/auth.service';
 
           @if (errorMsg()) {
             <div class="error-box">{{ errorMsg() }}</div>
+          }
+
+          @if (successMsg()) {
+            <div class="success-box">{{ successMsg() }}</div>
           }
 
           <button type="submit" class="submit-btn" [disabled]="loading()">
@@ -188,30 +219,37 @@ import { AuthService } from '../core/auth.service';
     </div>
   `,
   styles: [`
-    .auth-shell { display: flex; min-height: 100vh; background: #090a0f; color: #f1f5f9; }
-    .auth-left { flex: 1 1 50%; padding: 36px 48px; display: flex; flex-direction: column; justify-content: center; background: #000000; border-right: 1px solid #1e2235; }
+    .auth-shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: #090a0f; color: #f1f5f9; }
+    .auth-left { flex: 1 1 auto; padding: calc(24px + var(--safe-top)) 20px calc(24px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: flex-start; overflow-y: auto; background: #000000; border-right: none; }
     .auth-left > * { width: 100%; max-width: 400px; margin-left: auto; margin-right: auto; }
     .auth-brand { font-weight: 800; font-size: 18px; letter-spacing: 0.06em; margin-bottom: 24px; }
     .brand-x { color: #7c5cff; }
     .brand-sub { display: block; font-size: 9px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; }
     .auth-header { text-align: center; }
-    .auth-header h1 { margin: 0; font-size: 22px; font-weight: 700; }
-    .auth-header p { margin: 4px 0 18px; font-size: 12px; color: #94a3b8; }
+    .auth-header h1 { margin: 0; font-size: clamp(20px, 4vw, 22px); font-weight: 700; }
+    .auth-header p { margin: 4px 0 18px; font-size: clamp(12px, 3vw, 13px); color: #94a3b8; }
     .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #141622; padding: 4px; border-radius: 6px; margin-bottom: 14px; }
-    .mode-tabs button { background: transparent; border: none; color: #94a3b8; padding: 8px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .mode-tabs button { background: transparent; border: none; color: #94a3b8; padding: 10px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 40px; }
     .mode-tabs button.active { background: #23263a; color: #fff; }
-    .google-btn { width: 100%; padding: 10px; border-radius: 6px; border: none; background: #141622; color: #f1f5f9; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .google-btn { width: 100%; min-height: 44px; padding: 10px; border-radius: 6px; border: none; background: #141622; color: #f1f5f9; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .g-icon { font-weight: 800; color: #60a5fa; }
     .divider { display: flex; align-items: center; margin: 16px 0; color: #64748b; font-size: 11px; }
     .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #1e2235; }
     .divider span { padding: 0 10px; }
     .auth-form { display: flex; flex-direction: column; gap: 12px; }
     .auth-form input[type="text"], .auth-form input[type="email"], .auth-form input[type="password"] {
-      width: 100%; padding: 10px 12px; border-radius: 6px; border: none; background: #141622; color: #f1f5f9; font-size: 13px; outline: none;
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 6px; border: none; background: #141622; color: #f1f5f9; font-size: 13px; outline: none;
     }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .auth-form input:focus, .country-select:focus, .phone-wrap:focus-within { box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.55); }
+    .two-col { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .country-select { width: 100%; height: 42px; padding: 0 8px; border-radius: 6px; border: none; background: #141622; color: #f1f5f9; font-size: 13px; outline: none; cursor: pointer; min-width: 0; text-overflow: ellipsis; }
+    .country-select option { background: #141622; color: #f1f5f9; }
+    .phone-wrap { display: flex; align-items: stretch; height: 42px; background: #141622; border-radius: 6px; overflow: hidden; min-width: 0; }
+    .phone-wrap .dial-code { display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: #94a3b8; border-right: 1px solid #262a40; white-space: nowrap; }
+    .phone-wrap input { flex: 1; height: 100%; padding: 0 8px; border: none; background: transparent; color: #f1f5f9; font-size: 13px; outline: none; width: 100%; min-width: 0; }
     .pw-wrap { position: relative; }
-    .eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; font-size: 11px; cursor: pointer; }
+    .pw-wrap input { padding-right: 54px; }
+    .eye-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; font-size: 11px; cursor: pointer; height: 34px; padding: 0 8px; }
     .pw-strength { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #94a3b8; }
     .bars { display: flex; gap: 4px; flex: 1; margin-right: 10px; }
     .bars span { height: 3px; flex: 1; background: #1e2235; border-radius: 2px; }
@@ -220,7 +258,8 @@ import { AuthService } from '../core/auth.service';
     .checkbox { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .forgot { color: #94a3b8; text-decoration: underline; }
     .error-box { background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35); color: #fda4af; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
-    .submit-btn { margin-top: 4px; padding: 11px; border-radius: 6px; border: none; background: #7c5cff; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .success-box { background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); color: #6ee7b7; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
+    .submit-btn { margin-top: 4px; min-height: 46px; padding: 11px; border-radius: 6px; border: none; background: #7c5cff; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .auth-right { flex: 1 1 50%; display: none; flex-direction: column; justify-content: space-between; padding: 48px; background: linear-gradient(rgba(8, 9, 14, 0.35), rgba(8, 9, 14, 0.55)), url('/auth-bg.jpg') center/cover no-repeat; }
     @media (min-width: 900px) { .auth-right { display: flex; } }
@@ -232,8 +271,8 @@ import { AuthService } from '../core/auth.service';
     .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .level-box { background: #141622; padding: 10px; border-radius: 8px; }
     .level-box span { display: block; font-size: 10px; color: #64748b; }
-    .slide-copy h2 { margin: 10px 0 6px; font-size: 26px; }
-    .slide-copy p { margin: 0; max-width: 440px; font-size: 13px; color: #94a3b8; line-height: 1.5; }
+    .slide-copy h2 { margin: 10px 0 6px; font-size: clamp(20px, 2.6vw, 26px); }
+    .slide-copy p { margin: 0; max-width: 440px; font-size: clamp(12px, 1.6vw, 13px); color: #94a3b8; line-height: 1.5; }
     .slide-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
     .dots { display: flex; gap: 6px; }
     .dots span { width: 16px; height: 4px; border-radius: 2px; background: #262a40; cursor: pointer; }
@@ -243,7 +282,7 @@ import { AuthService } from '../core/auth.service';
     .onboard-wrap { margin: auto 0; max-width: 420px; width: 100%; align-self: center; }
     .onboard-head { text-align: center; margin-bottom: 28px; }
     .onboard-logo { width: 28px; height: 28px; object-fit: contain; margin: 0 auto 10px; display: block; filter: invert(1); }
-    .onboard-head h2 { margin: 0 0 6px; font-size: 26px; font-weight: 700; }
+    .onboard-head h2 { margin: 0 0 6px; font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; }
     .onboard-head p { margin: 0; font-size: 13px; color: #94a3b8; }
     .steps-list { display: flex; flex-direction: column; gap: 16px; position: relative; padding-left: 22px; }
     .steps-list::before { content: ''; position: absolute; left: 6px; top: 18px; bottom: 18px; width: 1px; background: #262a40; }
@@ -257,6 +296,31 @@ import { AuthService } from '../core/auth.service';
     .pill.success { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; }
     .pill.danger { background: rgba(244, 63, 94, 0.15); color: #fda4af; }
     .pill.muted { background: #1e2235; color: #94a3b8; }
+
+    /* ---- Responsive ---- */
+    @media (min-width: 480px) {
+      .two-col { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 600px) {
+      .auth-left { padding: calc(32px + var(--safe-top)) 32px calc(32px + var(--safe-bottom)); }
+    }
+    @media (min-width: 900px) {
+      .auth-shell { flex-direction: row; }
+      .auth-left { flex: 1 1 50%; padding: 36px 48px; justify-content: center; border-right: 1px solid #1e2235; }
+      .auth-left > * { max-width: 420px; }
+      .auth-right { display: flex; }
+      .two-col { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 900px) and (max-width: 1099px) {
+      .auth-right { padding: 32px; }
+    }
+    @media (max-width: 359px) {
+      .auth-shell { font-size: 14px; }
+      .auth-left { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (max-height: 760px) {
+      .auth-left { justify-content: flex-start; }
+    }
   `],
 })
 export class AuthComponent {
@@ -266,13 +330,28 @@ export class AuthComponent {
   showPassword = signal(false);
   loading = signal(false);
   errorMsg = signal('');
+  successMsg = signal('');
 
   fullName = '';
   email = '';
-  country = '';
+  countries = COUNTRIES;
+  selectedCountryCode = 'US';
   phoneNumber = '';
   password = '';
+  confirmPassword = '';
   keepSignedIn = true;
+
+  private readonly commonPasswords = new Set([
+    'password1234',
+    '123456789012',
+    'qwertyuiopas',
+    'letmein12345',
+    'admin1234567',
+  ]);
+
+  get selectedCountry(): Country {
+    return this.countries.find((c) => c.code === this.selectedCountryCode) ?? this.countries[0];
+  }
 
   constructor(private auth: AuthService, private router: Router) { }
 
@@ -286,21 +365,48 @@ export class AuthComponent {
 
   onSubmit() {
     this.errorMsg.set('');
+    this.successMsg.set('');
+
+    if (this.mode() === 'signup' && !this.validateSignup()) {
+      return;
+    }
+
     this.loading.set(true);
 
     if (this.mode() === 'signup') {
+      if (this.password.length < 12 || this.password.length > 128) {
+        this.loading.set(false);
+        this.errorMsg.set('Password must be between 12 and 128 characters.');
+        return;
+      }
+      if (this.commonPasswords.has(this.password.trim().toLowerCase())) {
+        this.loading.set(false);
+        this.errorMsg.set('Please choose a less common password.');
+        return;
+      }
+      if (this.password !== this.confirmPassword) {
+        this.loading.set(false);
+        this.errorMsg.set('Passwords do not match.');
+        return;
+      }
+      const digits = this.phoneNumber.replace(/\D/g, '');
       this.auth
         .register({
-          fullName: this.fullName,
-          email: this.email,
-          country: this.country || undefined,
-          phoneNumber: this.phoneNumber || undefined,
+          fullName: this.fullName.trim(),
+          email: this.email.trim(),
+          country: this.selectedCountry.name,
+          phoneNumber: digits ? `${this.selectedCountry.dial}${digits}` : undefined,
           password: this.password,
         })
         .subscribe({
           next: () => {
             this.loading.set(false);
-            this.router.navigate(['/dashboard']);
+            this.successMsg.set('Account created. Please sign in with your credentials.');
+            this.password = '';
+            this.fullName = '';
+            this.phoneNumber = '';
+            this.selectedCountryCode = 'US';
+            this.mode.set('signin');
           },
           error: (err) => {
             this.loading.set(false);
@@ -325,5 +431,47 @@ export class AuthComponent {
           },
         });
     }
+  }
+
+  private validateSignup(): boolean {
+    const name = this.fullName.trim();
+    if (!name) {
+      this.errorMsg.set('Please enter your name.');
+      return false;
+    }
+    if (name.length > 80) {
+      this.errorMsg.set('Name must be 80 characters or fewer.');
+      return false;
+    }
+
+    const email = this.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.errorMsg.set('Please enter a valid email address.');
+      return false;
+    }
+
+    if (this.password.length < 10) {
+      this.errorMsg.set('Password must be at least 10 characters.');
+      return false;
+    }
+    if (this.password.length > 128) {
+      this.errorMsg.set('Password must be 128 characters or fewer.');
+      return false;
+    }
+
+    const digits = this.phoneNumber.replace(/\D/g, '');
+    if (digits) {
+      const dialDigits = this.selectedCountry.dial.replace(/\D/g, '').length;
+      if (digits.length < 6) {
+        this.errorMsg.set('Please enter a valid phone number.');
+        return false;
+      }
+      if (dialDigits + digits.length > 15) {
+        this.errorMsg.set('Phone number is too long for the selected country.');
+        return false;
+      }
+    }
+
+    return true;
   }
 }
