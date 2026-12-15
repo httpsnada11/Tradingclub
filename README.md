@@ -7,7 +7,7 @@ that can later be extracted into separate services with minimal change.
 ## Stack (already in the repo)
 
 - **Customer web app:** Angular 20 (standalone components, signals) at
-  `apps/customer-web`; hosts the trading-club dashboard.
+  `apps/customer-web`; hosts the trading-club dashboard and economic calendar.
 - **Admin web app:** Angular 20 at `apps/admin-web`; the original admin and
   operations portal.
 - **Backend:** ASP.NET Core / .NET 11 minimal API at `backend` (the chosen backend
@@ -16,8 +16,8 @@ that can later be extracted into separate services with minimal change.
   (Tokyo Night dark / light), imported by each app's global `styles.css`.
 
 > The two web apps are separate Angular builds that share the design tokens in
-> `packages/ui`. Customer-facing dashboard code lives only in `apps/customer-web`;
-> `apps/admin-web` is kept separate for the operations portal.
+> `packages/ui`. Customer-facing dashboard and calendar code lives only in
+> `apps/customer-web`; `apps/admin-web` is kept separate for the operations portal.
 
 ## Repository map
 
@@ -35,10 +35,21 @@ backend/
     api/admin/                     # /api/admin/dashboard/... + admin DTOs
     application/                   # IDashboardService + orchestration
     domain/                        # models + ports (interfaces)
-    infrastructure/                # in-memory adapters behind the ports
+    infrastructure/                # in-memory adapters + calendar ticker adapter
+  src/modules/calendar/
+    CalendarModule.cs              # public module surface + ICalendarQuery
+    CalendarOptions.cs             # provider + ingest/staleness configuration
+    api/customer/                  # /api/calendar/... + customer DTOs + validation
+    api/ingest/                    # machine-to-machine /api/calendar/ingest
+    application/                   # filtering, ingest, status, formatting, translations
+    domain/                        # EconomicEvent + provider port
+    infrastructure/                # mock feed, per-day cache, EF store, MetaQuotes provider
   src/modules/ScaffoldModuleCatalog.cs # product manifests for scaffold modules
-  src/modules/<id>/README.md       # 20 scaffolds + the calendar public contract
-  tests/MyBackend.Tests/           # dashboard, module catalog and authorization tests
+  src/modules/<id>/README.md       # 20 scaffold ownership notes
+  tests/MyBackend.Tests/           # dashboard, calendar, ingest, catalog and authorization tests
+  Migrations/                      # users + calendar_events + calendar_ingest_state
+
+tools/mt5-calendar-bridge/         # MQL5 service + setup/rotation README
 
 apps/customer-web/src/
   app/                             # bootstrap + router entry
@@ -48,7 +59,8 @@ apps/customer-web/src/
   modules/
     registry/                      # central registry + manifest-driven routes + module access
     dashboard/                     # real dashboard module
-    <id>/                          # 21 product modules (manifest, page, i18n)
+    calendar/                      # real economic calendar module
+    <id>/                          # 20 scaffold modules (manifest, page, i18n)
 apps/admin-web/src/                # original admin & operations portal
 packages/ui/styles/theme.css       # shared colour design tokens
 ```
@@ -90,8 +102,8 @@ backend/src/modules/<module>/api/
 - Policies are defined once in `backend/src/shared/Security` and applied once at
   the `MapGroup` level, so an endpoint cannot be mapped without its audience guard.
 - `CustomerOnly` requires both the `customer` role and `customer` token audience;
-  `AdminOnly` requires both `admin`. The demo middleware reads them from
-  `X-User-Role` / `X-User-Audience`.
+  `AdminOnly` requires both `admin`. The JWT carries the role and a custom
+  `audience` claim; `AuthMiddleware` maps both onto `ICurrentUser`.
 - Each audience has its own DTOs in its `api/customer` or `api/admin` folder.
   Endpoints never return domain entities.
 - Admin endpoints that change data call the shared `IAuditLog` port
@@ -123,10 +135,11 @@ calendar, tradingview, market-analysis, academy, games, trading-calculator,
 optimus-prime, strategies-scanners
 ```
 
-`dashboard` is the real module and `calendar` exposes the public `ICalendarFeed`
-used by the dashboard ticker. The other 20 are scaffolds: each has a frontend
-manifest/page/translation file and a backend ownership README under
-`backend/src/modules/<id>/`. `trading-ai`, `quant`, `tradingview` and `games` use
+`dashboard` and `calendar` are the real modules; the other 20 are scaffolds, each
+with a frontend manifest/page/translation file and a backend ownership README
+under `backend/src/modules/<id>/`. The calendar exposes the public
+`ICalendarQuery` contract, and the dashboard consumes it through its own
+`ICalendarTickerProvider` port. `trading-ai`, `quant`, `tradingview` and `games` use
 the immersive layout. The old standalone `broker` nav item is gone; broker status
 remains inside the dashboard. The unregistered `broker` frontend folder is
 disabled and excluded from routes and the Apps menu.
@@ -227,10 +240,11 @@ npm start -- --port 4201   # http://localhost:4201
 ```
 
 The customer dev server uses `apps/customer-web/proxy.conf.json`, so the browser
-calls `/api/...` and Angular forwards it to the backend. The demo auth interceptor
-adds `X-User-Id`, `X-User-Name`, `X-User-Role: customer` and
-`X-User-Audience: customer` headers; the backend auth middleware (in `shared/`)
-populates `ICurrentUser`.
+calls `/api/...` and Angular forwards it to the backend. The shared auth
+interceptor attaches the JWT as `Authorization: Bearer ...`; the backend JWT
+middleware validates it and `AuthMiddleware` (in `shared/Security`) populates
+`ICurrentUser` from the claims. `401` responses outside the auth endpoints clear
+the stored session.
 
 `/api/dashboard/*` and `/api/modules` use the `CustomerOnly` policy, so a token
 with the admin role/audience is rejected with `403 Forbidden`. Admin routes live
@@ -247,12 +261,71 @@ their module's route-group level.
 | GET    | `/api/dashboard/feed`        | What's-new feed (validated pagination)   |
 | GET    | `/api/dashboard/events/upcoming` | Upcoming club events                  |
 
-News, feed, events and broker status sit behind dashboard ports in
-`domain/Ports` with in-memory adapters in `infrastructure`, so real providers can
-be plugged in without touching the endpoints or service. The dashboard ticker
-consumes calendar data only through the calendar module's public `ICalendarFeed`
-interface; it never imports the calendar module's application, domain or
-infrastructure internals.
+News, feed, events, broker status and the calendar ticker sit behind dashboard
+ports in `domain/Ports` with adapters in `infrastructure`, so real providers can
+be plugged in without touching the endpoints or service. The dashboard's
+`CalendarQueryTickerProvider` calls the calendar module's public `ICalendarQuery`
+contract; the dashboard never imports the calendar module's application, domain
+or infrastructure internals.
+
+### Calendar API
+
+All routes live under `/api/calendar` and inherit `CustomerOnly` from the route
+group. Requests are validated (range order, 14-day maximum, impact enum, currency,
+language and IANA time zone) and responses never expose domain entities.
+
+| Method | Route | Purpose |
+| ------ | ----- | ------- |
+| GET | `/api/calendar/events?from&to&impact&currency&lang` | Events in a range (max 14 days), filtered by impact/currency. Timestamps are UTC ISO. |
+| GET | `/api/calendar/days?from&to&tz` | Per-day low/medium/high counts, bucketed in the supplied time zone. |
+| GET | `/api/calendar/next-high-impact` | Next upcoming high-impact event, or `null`. |
+| GET | `/api/calendar/status` | `{ lastReceivedUtc, stale }` for the live MetaQuotes feed. |
+
+The calendar has two providers selected by `Calendar:Provider`:
+
+- `Mock` (default) uses the in-memory deterministic feed. It is relative to
+  today, so the current and next week always contain AUD, CAD, CHF, CNY, EUR, GBP,
+  JPY, USD and GLOBAL events with mixed impacts, forecasts, previous readings and
+  some actuals. Status always reports `stale: false`.
+- `MetaQuotes` reads events persisted from the MT5 bridge. Revision handling is
+  idempotent per `(sourceEventId, sourceValueId)`; changed existing values publish
+  `calendar.eventUpdated` on the shared event bus, and `/api/calendar/status`
+  reports stale data when no accepted ingest is newer than
+  `Calendar:StaleAfterMinutes` (default 180). The customer calendar shows a small
+  notice when the feed is stale.
+
+Values from MetaQuotes are stored as real numbers. The API formats them on read
+using the event's `digits`, multiplier (`K`/`M`/`B`/`T` display suffix) and unit
+(`%`, `USD`, hours), so the frontend contract is unchanged. MQL5 importance
+`none` maps to `low` via the documented `CalendarImpactMapper.MapNoneToLow`
+constant. Missing Spanish titles fall back to a small in-repo English-to-Spanish
+dictionary, then to English.
+
+### MetaQuotes calendar feed
+
+The bridge is the MQL5 service in `tools/mt5-calendar-bridge/`; see its README for
+MetaTrader Data Folder installation, WebRequest URL allow-listing, polling and
+key-rotation steps. The backend ingest endpoint is machine-only:
+
+```text
+POST /api/calendar/ingest
+X-Calendar-Api-Key: <Calendar:Ingest:ApiKey>
+
+{ "lastChangeId": 123, "events": [ ... ] }
+```
+
+- A missing/wrong key returns `401`; a customer or admin JWT is rejected with
+  `403`; successful requests return counts (`inserted`, `updated`, `unchanged`,
+  `rejected`) plus per-item validation errors.
+- The key is compared as a fixed-time SHA-256 digest and is never logged. Batches
+  are capped by `Calendar:Ingest:MaxBatchSize` (default 1000), rate-limited per
+  client, and every field is validated (ids, UTC instant window, country,
+  currency, title, impact, multiplier, digits, values).
+- Empty batches still update the last-received timestamp, so the bridge's
+  heartbeat keeps the status fresh.
+- `Calendar:Ingest:ApiKey` must be supplied by configuration or an environment
+  variable such as `Calendar__Ingest__ApiKey`. The committed default is empty;
+  `appsettings.Development.json` contains a clearly marked development key.
 
 ## Tests
 
@@ -269,16 +342,28 @@ cd apps/admin-web
 npm run build
 ```
 
-Covers `DashboardService`: greeting/first-name derivation, broker status,
-event publication, ticker composition, pagination clamping and event take limits.
-`ModuleCatalogTests` covers manifest ordering, the demo entitlement lock,
-permission locks and available/locked catalog output. `CurrentUserTests` covers
-role/audience defaults, and `ApiAuthorizationTests` verifies that missing tokens
-get `401`, admin tokens get `403` on customer routes, and customer tokens get
-`403` on `/api/admin/...` routes. It also checks that `/api/modules` returns all
-22 modules and marks `telegram-access` locked for the demo customer.
+Backend covers `DashboardService` (greeting/first-name derivation, broker status,
+event publication, ticker composition, pagination clamping, event take limits)
+and `CalendarService` (impact/currency filtering, UTC ordering, time-zone day
+bucketing, next high-impact selection and null handling). Calendar ingest tests
+cover API-key/JWT separation, batch limits, idempotent upserts and revisions,
+impact mapping, value formatting, UTC offset normalization, stale status and the
+provider switch. `CalendarApiTests`
+covers `401`/`403`, range and enum validation, invalid time zones, filtered UTC
+timestamps, 14 day counts and the next high-impact object. `ModuleCatalogTests`
+covers manifest ordering, the demo entitlement lock, permission locks and
+available/locked catalog output. `CurrentUserTests` covers role/audience defaults,
+and `ApiAuthorizationTests` verifies that missing tokens get `401`, admin tokens
+get `403` on customer routes, and customer tokens get `403` on `/api/admin/...`
+routes. It also checks that `/api/modules` returns all 22 modules and marks
+`telegram-access` locked for the demo customer.
 
-## Responsive, RTL and i18n
+Frontend specs cover the calendar date strip (weekday/date alignment across month
+and year boundaries, local week start, DST-aware day ranges), countdown formatting
+and minute bucketing, currency ordering, impact/currency filtering, actual vs
+forecast highlighting, and the facade's loading, empty and error states.
+
+## Responsive and i18n
 
 The app is mobile-first. Layout is built with CSS grid/flexbox, fluid `clamp()`
 type and spacing, and dynamic viewport units (`dvh`). Content is capped by
@@ -302,25 +387,36 @@ Breakpoints (also exposed as `--bp-*` tokens in `apps/customer-web/src/styles.cs
 > queries.
 
 Internationalisation lives in `apps/customer-web/src/shared/i18n/`. Every module
-ships its own translation file (English + Arabic) which is registered in
-`app/app.config.ts`; no visible string is hardcoded in templates. Switching
-language sets `<html lang dir>` and the layout flips via CSS logical properties
-(`margin-inline`, `padding-inline`, `inset-inline`), mirrored directional icons,
-and RTL-aware marquee/hero artwork. The browser title is translated through
-`I18nTitleStrategy`.
+ships its own English translation file which is registered in
+`app/app.config.ts`; no visible string is hardcoded in templates. The UI ships in
+English only, but the language selector, `<html lang dir>` updates and CSS
+logical properties (`margin-inline`, `padding-inline`, `inset-inline`) remain
+wired so additional languages can be added without touching templates. The
+browser title is translated through `I18nTitleStrategy`.
+
+The calendar also has a local EN/ES content-language toggle for event titles and
+calendar labels. It defaults to the app language (English today) and is separate
+from the app-level UI language; every calendar string lives in the module's EN/ES
+dictionary.
 
 Additional-requirement assumptions:
 
-- English and Arabic ship so RTL is a real, testable mode (not a mock).
+- The UI ships English only; module dictionaries and logical-property layout keep
+  the door open for additional languages.
 - Feature cards are static shortcuts, so they have no async loading state.
 - The broker banner is derived from the dashboard summary section, so it shares
   that section's loading/error/retry state.
-- The calendar ticker uses emoji currency flags; codes without a mapping fall
-  back to a neutral globe glyph.
+- Calendar currency flags are emoji; codes without a mapping fall back to a
+  neutral globe glyph, and `GLOBAL` uses a globe.
+- Calendar days are generated from civil dates (UTC-noon math) so weekday labels
+  always match the real date. The visible range is today plus the next 13 days
+  (14 tiles); the date strip scrolls and is keyboard navigable.
+- Actual highlighting uses the provider outcome flag (`positive` or `negative`);
+  it never compares actual and forecast numerically.
 
 ### Visual / responsive test notes
 
-Check each width (320, 360, 480, 768, 1024, 1280, 1536+) in both LTR and RTL:
+Check each width (320, 360, 480, 768, 1024, 1280, 1536+):
 
 - No horizontal scroll anywhere (`document.documentElement.scrollWidth` equals
   the viewport width); the chat button never overlaps content or the safe area.
@@ -338,5 +434,11 @@ Check each width (320, 360, 480, 768, 1024, 1280, 1536+) in both LTR and RTL:
   What's new feed has a thin styled scrollbar and a visible focus ring.
 - Every dashboard section independently shows a skeleton, an empty state and an
   error state with retry.
+- The calendar fits a single 880px column; the date strip scrolls horizontally
+  with edge arrows (disabled at the ends) and the event list is an internal
+  scroll area with sticky day headings. The floating AI button sits bottom-start
+  and never overlaps the bottom-end chat button or safe-area insets.
+- Calendar chips and day tiles keep 44px touch targets; the countdown has a
+  coarse polite live region and pauses when the tab is hidden.
 - Respect `prefers-reduced-motion` (marquee/shimmer stop) and
   `prefers-color-scheme` (initial theme when no stored preference).
