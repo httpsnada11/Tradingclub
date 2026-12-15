@@ -1,5 +1,6 @@
 ﻿using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
+using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
@@ -18,7 +19,7 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(conn));
 builder.Services.AddOpenApi();
 builder.Services.AddPlatformShared(builder.Configuration);
 
-builder.Services.AddCalendarModule();
+builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
 
 builder.Services.AddSingleton(new ModuleRegistry(
@@ -60,8 +61,10 @@ else
 }
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<AuthMiddleware>();
+app.UseMiddleware<CalendarIngestPreflightMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
@@ -69,6 +72,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
 
 app.MapModuleCatalog();
 app.MapDashboardModule();
+app.MapCalendarModule();
 app.MapAuthEndpoints();
 
 var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.AdminOnly);

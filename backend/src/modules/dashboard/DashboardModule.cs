@@ -31,6 +31,7 @@ public static class DashboardModule
         services.AddSingleton<INewsProvider, InMemoryNewsProvider>();
         services.AddSingleton<IFeedProvider, InMemoryFeedProvider>();
         services.AddSingleton<IUpcomingEventsProvider, InMemoryUpcomingEventsProvider>();
+        services.AddScoped<ICalendarTickerProvider, CalendarQueryTickerProvider>();
         services.AddScoped<IDashboardService, DashboardService>();
 
         return services;

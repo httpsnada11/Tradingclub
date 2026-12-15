@@ -14,6 +14,8 @@ public sealed class AuthMiddleware
 
     public async Task InvokeAsync(HttpContext context, CurrentUser currentUser)
     {
+        SensitiveHeaders.CaptureAndRedact(context);
+
         if (context.User?.Identity?.IsAuthenticated == true)
         {
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue("sub") ?? string.Empty;

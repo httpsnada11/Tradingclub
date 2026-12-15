@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MyBackend.Models;
+using MyBackend.Modules.Calendar.Infrastructure;
 
 namespace MyBackend.Data;
 
@@ -14,5 +15,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();
+
+        modelBuilder.ApplyCalendarStorage();
     }
 }
