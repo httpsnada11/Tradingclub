@@ -1,4 +1,4 @@
-export type LanguageCode = 'en' | 'ar';
+export type LanguageCode = 'en';
 export type TextDirection = 'ltr' | 'rtl';
 
 export interface LanguageMeta {
@@ -10,7 +10,6 @@ export interface LanguageMeta {
 
 export const LANGUAGES: readonly LanguageMeta[] = [
   { code: 'en', label: 'English', dir: 'ltr', locale: 'en-US' },
-  { code: 'ar', label: 'العربية', dir: 'rtl', locale: 'ar-EG' },
 ];
 
 export const DEFAULT_LANGUAGE: LanguageCode = 'en';

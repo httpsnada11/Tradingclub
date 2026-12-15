@@ -6,9 +6,4 @@ export const tradingViewTranslations: Translations = {
     'module.tradingview.description':
       'Full TradingView charts with signals, embedded in the club.',
   },
-  ar: {
-    'module.tradingview.name': 'TradingView Premium',
-    'module.tradingview.description':
-      'Full TradingView charts with signals, embedded in the club.',
-  },
 };

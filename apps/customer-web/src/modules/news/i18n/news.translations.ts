@@ -5,8 +5,4 @@ export const newsTranslations: Translations = {
     'module.news.name': 'News',
     'module.news.description': 'Curated trading news and a daily market newsletter.',
   },
-  ar: {
-    'module.news.name': 'News',
-    'module.news.description': 'Curated trading news and a daily market newsletter.',
-  },
 };

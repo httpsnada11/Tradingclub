@@ -82,13 +82,12 @@ export class I18nService {
 function readInitialLanguage(): LanguageCode {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'en' || stored === 'ar') {
-      return stored;
+    if (stored === DEFAULT_LANGUAGE) {
+      return DEFAULT_LANGUAGE;
     }
   } catch {
     // Ignore storage access errors.
   }
 
-  const preferred = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : 'en';
-  return preferred.startsWith('ar') ? 'ar' : DEFAULT_LANGUAGE;
+  return DEFAULT_LANGUAGE;
 }

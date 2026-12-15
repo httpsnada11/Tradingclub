@@ -6,9 +6,4 @@ export const communityTranslations: Translations = {
     'module.community.description':
       'Trader community — channels, trade ideas and market talk with other members.',
   },
-  ar: {
-    'module.community.name': 'Community',
-    'module.community.description':
-      'Trader community — channels, trade ideas and market talk with other members.',
-  },
 };

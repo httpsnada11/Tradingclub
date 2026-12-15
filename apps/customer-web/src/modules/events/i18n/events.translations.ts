@@ -6,9 +6,4 @@ export const eventsTranslations: Translations = {
     'module.events.description':
       'Club webinars, live sessions and meetups — see what is coming and join.',
   },
-  ar: {
-    'module.events.name': 'Events',
-    'module.events.description':
-      'Club webinars, live sessions and meetups — see what is coming and join.',
-  },
 };

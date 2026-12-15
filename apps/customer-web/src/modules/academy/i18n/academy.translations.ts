@@ -5,8 +5,4 @@ export const academyTranslations: Translations = {
     'module.academy.name': 'Academy',
     'module.academy.description': 'Trading courses and lessons from the XMP Club academy.',
   },
-  ar: {
-    'module.academy.name': 'Academy',
-    'module.academy.description': 'Trading courses and lessons from the XMP Club academy.',
-  },
 };

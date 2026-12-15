@@ -6,9 +6,4 @@ export const ibDeskTranslations: Translations = {
     'module.ib-desk.description':
       'The full IB suite — clients, commissions and payouts in one place.',
   },
-  ar: {
-    'module.ib-desk.name': 'IB Desk',
-    'module.ib-desk.description':
-      'The full IB suite — clients, commissions and payouts in one place.',
-  },
 };
