@@ -5,8 +5,4 @@ export const tradingCalculatorTranslations: Translations = {
     'module.trading-calculator.name': 'Trading Calculator',
     'module.trading-calculator.description': "TradeQuo's trading calculator, inside XMP Club.",
   },
-  ar: {
-    'module.trading-calculator.name': 'Trading Calculator',
-    'module.trading-calculator.description': "TradeQuo's trading calculator, inside XMP Club.",
-  },
 };

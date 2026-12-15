@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -19,4 +20,10 @@ export class App {
     { path: '/loyalty-ib', label: 'Loyalty & IB', exact: false },
     { path: '/settings', label: 'Feature Flags', exact: false },
   ];
+
+  constructor(public auth: AuthService, public router: Router) {}
+
+  onLogout() {
+    this.auth.logout();
+  }
 }

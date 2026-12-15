@@ -5,8 +5,4 @@ export const telegramAccessTranslations: Translations = {
     'module.telegram-access.name': 'Telegram Access',
     'module.telegram-access.description': 'Direct access to the XMP Club Telegram channels.',
   },
-  ar: {
-    'module.telegram-access.name': 'Telegram Access',
-    'module.telegram-access.description': 'Direct access to the XMP Club Telegram channels.',
-  },
 };

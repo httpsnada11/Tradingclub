@@ -6,9 +6,4 @@ export const marketAnalysisTranslations: Translations = {
     'module.market-analysis.description':
       'Live trade ideas from the x-markets community, across the majors.',
   },
-  ar: {
-    'module.market-analysis.name': 'Market Analysis',
-    'module.market-analysis.description':
-      'Live trade ideas from the x-markets community, across the majors.',
-  },
 };

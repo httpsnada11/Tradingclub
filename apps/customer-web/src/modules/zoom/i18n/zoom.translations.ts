@@ -5,8 +5,4 @@ export const zoomTranslations: Translations = {
     'module.zoom.name': 'Zoom',
     'module.zoom.description': 'Live club sessions — see what is on and join in one click.',
   },
-  ar: {
-    'module.zoom.name': 'Zoom',
-    'module.zoom.description': 'Live club sessions — see what is on and join in one click.',
-  },
 };

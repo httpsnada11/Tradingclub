@@ -6,9 +6,4 @@ export const quantTranslations: Translations = {
     'module.quant.description':
       'Turn a trading idea into confirmed, testable rules with a strategy agent.',
   },
-  ar: {
-    'module.quant.name': 'Quant',
-    'module.quant.description':
-      'Turn a trading idea into confirmed, testable rules with a strategy agent.',
-  },
 };

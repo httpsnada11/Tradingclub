@@ -1,0 +1,165 @@
+<div class="calendar-page">
+  <header class="calendar-header">
+    <div class="header-text">
+      <h1>{{ content.t('calendar.title') }}</h1>
+      <p class="subtitle">{{ content.t('calendar.subtitle') }}</p>
+      <p class="timezone">
+        <app-icon name="clock" [size]="13" />
+        <span>{{ content.t('calendar.timezone', { tz: facade.timeZone }) }}</span>
+      </p>
+    </div>
+
+    <div
+      class="lang-toggle"
+      role="group"
+      [attr.aria-label]="content.t('calendar.lang.aria')"
+    >
+      @for (language of languages; track language) {
+        <button
+          type="button"
+          class="lang-btn"
+          [class.active]="content.language() === language"
+          [attr.aria-pressed]="content.language() === language"
+          (click)="facade.setLanguage(language)"
+        >
+          {{ language.toUpperCase() }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (facade.feedStale()) {
+    <p class="feed-notice" role="status">
+      <app-icon name="clock" [size]="14" />
+      <span>{{ content.t('calendar.stale.notice') }}</span>
+    </p>
+  }
+
+  @switch (facade.nextState().status) {
+    @case ('loading') {
+      <div class="next-skeleton" aria-hidden="true">
+        <app-skeleton width="120px" height="10px" />
+        <div class="next-skeleton-row">
+          <app-skeleton width="42px" height="42px" radius="12px" />
+          <div class="next-skeleton-lines">
+            <app-skeleton width="60%" height="16px" />
+            <app-skeleton width="40%" height="10px" />
+          </div>
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <app-state-message
+        tone="error"
+        [title]="content.t('calendar.error.title')"
+        [message]="content.t('calendar.error.message')"
+        [actionLabel]="content.t('calendar.error.retry')"
+        (action)="facade.reload()"
+      />
+    }
+    @default {
+      @if (facade.nextState().data; as next) {
+        <app-calendar-next-impact
+          [event]="next"
+          [timeZone]="facade.timeZone"
+          (expired)="facade.handleNextExpired()"
+        />
+      } @else {
+        <app-state-message
+          tone="empty"
+          icon="clock"
+          [title]="content.t('calendar.next.none')"
+        />
+      }
+    }
+  }
+
+  @switch (facade.daysState().status) {
+    @case ('loading') {
+      <div class="strip-skeleton" aria-hidden="true">
+        @for (tile of skeletonTiles; track tile) {
+          <app-skeleton width="54px" height="64px" radius="12px" />
+        }
+      </div>
+    }
+    @case ('error') {
+      <app-state-message
+        tone="error"
+        [title]="content.t('calendar.error.title')"
+        [message]="content.t('calendar.error.message')"
+        [actionLabel]="content.t('calendar.error.retry')"
+        (action)="facade.reload()"
+      />
+    }
+    @default {
+      <app-calendar-date-strip
+        [tiles]="facade.dayTiles()"
+        [selected]="facade.selectedDate()"
+        (select)="facade.selectDate($event)"
+      />
+    }
+  }
+
+  <app-calendar-filters
+    [impact]="facade.impactFilter()"
+    [currency]="facade.currencyFilter()"
+    [currencies]="facade.currencyOptions()"
+    (impactChange)="facade.setImpact($event)"
+    (currencyChange)="facade.setCurrency($event)"
+  />
+
+  @switch (facade.eventsState().status) {
+    @case ('loading') {
+      <div class="events-skeleton" aria-hidden="true">
+        @for (row of skeletonRows; track row) {
+          <div class="events-skeleton-row">
+            <app-skeleton width="48px" height="12px" />
+            <div class="events-skeleton-lines">
+              <app-skeleton width="80%" height="14px" />
+              <app-skeleton width="45%" height="10px" />
+            </div>
+            <app-skeleton width="80px" height="24px" radius="999px" />
+          </div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <app-state-message
+        tone="error"
+        [title]="content.t('calendar.error.title')"
+        [message]="content.t('calendar.error.message')"
+        [actionLabel]="content.t('calendar.error.retry')"
+        (action)="facade.reload()"
+      />
+    }
+    @default {
+      @if (facade.groups().length === 0) {
+        <app-state-message
+          class="empty-state"
+          tone="empty"
+          icon="calendar"
+          [title]="content.t('calendar.empty.title')"
+          [message]="content.t('calendar.empty.message')"
+          [actionLabel]="content.t('calendar.empty.action')"
+          (action)="facade.resetFilters()"
+        />
+      } @else {
+        <app-calendar-event-list
+          [groups]="facade.groups()"
+          [selectedDate]="facade.selectedDate()"
+          [timeZone]="facade.timeZone"
+        />
+      }
+    }
+  }
+
+  <button
+    type="button"
+    class="ai-button"
+    [attr.aria-label]="content.t('calendar.ai.aria')"
+    (click)="analyse()"
+  >
+    <app-icon name="sparkles" [size]="18" />
+    <span>{{ content.t('calendar.ai.button') }}</span>
+  </button>
+</div>

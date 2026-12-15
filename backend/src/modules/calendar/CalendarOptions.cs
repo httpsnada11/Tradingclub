@@ -1,0 +1,47 @@
+﻿namespace MyBackend.Modules.Calendar;
+
+/// <summary>
+/// Configuration for the calendar module. The provider is selectable so the
+/// deterministic mock feed can be used in development while production reads
+/// batches posted by the MT5 bridge.
+/// </summary>
+public sealed class CalendarOptions
+{
+    public const string SectionName = "Calendar";
+    public const string MockProvider = "Mock";
+    public const string MetaQuotesProvider = "MetaQuotes";
+
+    public string Provider { get; set; } = MockProvider;
+
+    /// <summary>Data is reported stale when the last accepted ingest is older than this.</summary>
+    public int StaleAfterMinutes { get; set; } = 180;
+
+    public CalendarIngestOptions Ingest { get; set; } = new();
+}
+
+public sealed class CalendarIngestOptions
+{
+    /// <summary>
+    /// Dedicated machine credential. Keep this in configuration, environment
+    /// variables or a secret store. It is never logged and can be rotated by
+    /// replacing the value and restarting the bridge.
+    /// </summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    public string ApiKeyHeader { get; set; } = "X-Calendar-Api-Key";
+
+    public int MaxBatchSize { get; set; } = 1000;
+
+    /// <summary>Maximum request body size in bytes for /api/calendar/ingest.</summary>
+    public int MaxBodyBytes { get; set; } = 256 * 1024;
+
+    public int RateLimitPerMinute { get; set; } = 60;
+
+    public int RateWindowSeconds { get; set; } = 60;
+
+    /// <summary>Events older than this many days are rejected as out of range.</summary>
+    public int PastWindowDays { get; set; } = 730;
+
+    /// <summary>Events further ahead than this many days are rejected as out of range.</summary>
+    public int FutureWindowDays { get; set; } = 730;
+}

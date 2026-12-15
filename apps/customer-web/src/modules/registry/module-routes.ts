@@ -4,6 +4,7 @@ import { AppShellComponent } from '../../shell/app-shell/app-shell.component';
 import { BareLayoutComponent } from '../../shell/bare-layout/bare-layout.component';
 import { ImmersiveLayoutComponent } from '../../shell/immersive-layout/immersive-layout.component';
 import { MODULE_REGISTRATIONS } from './module-registry';
+import { authGuard } from '../../app/core/auth.guard';
 
 function normalize(route: string): string {
   return route.replace(/^\/+|\/+$/g, '');
@@ -45,6 +46,7 @@ export function buildModuleRoutes(registrations: readonly ModuleRegistration[]):
     ...bareModules.map((registration) => ({
       path: normalize(registration.manifest.route),
       component: BareLayoutComponent,
+      canActivate: [authGuard],
       title: registration.manifest.nameKey,
       data: { moduleId: registration.manifest.id },
       children: [{ path: '', loadComponent: registration.loadComponent }],
@@ -52,6 +54,7 @@ export function buildModuleRoutes(registrations: readonly ModuleRegistration[]):
     ...immersiveModules.map((registration) => ({
       path: normalize(registration.manifest.route),
       component: ImmersiveLayoutComponent,
+      canActivate: [authGuard],
       title: registration.manifest.nameKey,
       data: { moduleId: registration.manifest.id },
       children: [
@@ -65,6 +68,7 @@ export function buildModuleRoutes(registrations: readonly ModuleRegistration[]):
     {
       path: '',
       component: AppShellComponent,
+      canActivate: [authGuard],
       children: [
         { path: '', pathMatch: 'full', redirectTo: defaultRoute },
         ...shellChildren,

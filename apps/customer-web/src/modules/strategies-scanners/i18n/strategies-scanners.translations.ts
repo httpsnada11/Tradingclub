@@ -6,9 +6,4 @@ export const strategiesScannersTranslations: Translations = {
     'module.strategies-scanners.description':
       'Strategies and scanners: activate them, understand how they work and share them.',
   },
-  ar: {
-    'module.strategies-scanners.name': 'Strategies & Scanners',
-    'module.strategies-scanners.description':
-      'Strategies and scanners: activate them, understand how they work and share them.',
-  },
 };
