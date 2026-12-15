@@ -29,6 +29,7 @@ export type IconName =
   | 'menu'
   | 'search'
   | 'chevron-down'
+  | 'chevron-left'
   | 'chevron-right'
   | 'arrow-right'
   | 'bell'
@@ -44,6 +45,7 @@ export type IconName =
   | 'check';
 
 const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>([
+  'chevron-left',
   'chevron-right',
   'arrow-right',
   'logout',
@@ -85,6 +87,7 @@ const ICONS: Record<IconName, string[]> = {
   menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
   search: ['M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', 'M20 20l-4.2-4.2'],
   'chevron-down': ['m6 9 6 6 6-6'],
+  'chevron-left': ['m15 6-6 6 6 6'],
   'chevron-right': ['m9 6 6 6-6 6'],
   'arrow-right': ['M5 12h14', 'M13 6l6 6-6 6'],
   bell: ['M12 3a5 5 0 0 0-5 5v4l-2 3h14l-2-3V8a5 5 0 0 0-5-5z', 'M10 19a2 2 0 0 0 4 0'],
