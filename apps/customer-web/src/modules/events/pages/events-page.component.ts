@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EventsFacade } from '../hooks/events.facade';
-import { EventListItemDto } from '../types/events.types';
+import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types';
 
 @Component({
   selector: 'app-events-page',
@@ -29,9 +29,37 @@ import { EventListItemDto } from '../types/events.types';
       } @else if (facade.listState().status === 'empty') {
         <div class="state-box">No upcoming events available right now.</div>
       } @else {
+        <div class="filters-bar">
+          <input
+            type="text"
+            placeholder="Search events by title..."
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+          />
+          <select [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+            <option value="">All Types</option>
+            <option value="webinar">Webinar</option>
+            <option value="live">Live</option>
+            <option value="meetup">Meetup</option>
+          </select>
+          <select [ngModel]="modeFilter()" (ngModelChange)="modeFilter.set($event)">
+            <option value="">All Modes</option>
+            <option value="online">Online</option>
+            <option value="in_person">In-Person</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+          @if (searchQuery() || typeFilter() || modeFilter()) {
+            <button type="button" class="btn-secondary" (click)="clearFilters()">Clear all</button>
+          }
+          <span class="result-count">{{ filteredEvents().length }} result(s)</span>
+        </div>
+
+        @if (filteredEvents().length === 0) {
+          <div class="state-box">No events match your filters. Try clearing or adjusting your search.</div>
+        } @else {
         <div class="events-layout">
           <div class="events-list">
-            @for (ev of facade.events(); track ev.id) {
+            @for (ev of filteredEvents(); track ev.id) {
               <button
                 type="button"
                 class="event-card"
@@ -137,7 +165,16 @@ import { EventListItemDto } from '../types/events.types';
 
                 @if (detail.myRegistration?.status === 'registered') {
                   <div class="reg-box">
-                    <span>Status: <strong>Registered</strong></span>
+                    <div class="reg-info">
+                      <span>Status: <strong>Registered</strong></span>
+                      @if (getJoinUrl(detail); as joinUrl) {
+                        <a [href]="joinUrl" target="_blank" rel="noopener noreferrer" class="btn-primary join-link">
+                          Join Session
+                        </a>
+                      } @else if (detail.deliveryMode !== 'in_person') {
+                        <span class="meta">Join link will be available before the session starts.</span>
+                      }
+                    </div>
                     <button
                       type="button"
                       class="btn-danger"
@@ -175,6 +212,7 @@ import { EventListItemDto } from '../types/events.types';
             }
           </div>
         </div>
+        }
       }
 
       @if (showCancelModal() && facade.selectedEvent(); as detail) {
@@ -209,6 +247,13 @@ import { EventListItemDto } from '../types/events.types';
     .page-header h1 { margin: 0; font-size: 22px; }
     .subtitle { margin: 4px 0 0; font-size: 13px; opacity: 0.7; }
     .events-layout { display: grid; grid-template-columns: 1fr; gap: 20px; }
+    .filters-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .filters-bar input, .filters-bar select {
+      background: var(--surface-card, #141622); color: inherit; border: 1px solid var(--border-subtle, #262a40);
+      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+    }
+    .filters-bar input { flex: 1; min-width: 180px; }
+    .result-count { margin-left: auto; font-size: 12px; opacity: 0.7; }
     @media (min-width: 900px) { .events-layout { grid-template-columns: 1fr 1.2fr; } }
     .events-list { display: flex; flex-direction: column; gap: 12px; }
     .event-card { text-align: left; background: var(--surface-card, #141622); border: 1px solid var(--border-subtle, #262a40); border-radius: 10px; padding: 16px; cursor: pointer; color: inherit; }
@@ -225,7 +270,9 @@ import { EventListItemDto } from '../types/events.types';
     .sessions h4 { margin: 0 0 8px; font-size: 13px; }
     .session-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.03); margin-bottom: 6px; cursor: pointer; }
     .consent-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-    .reg-box { display: flex; align-items: center; justify-content: space-between; padding: 12px; border-radius: 8px; background: rgba(52, 211, 153, 0.1); }
+    .reg-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px; border-radius: 8px; background: rgba(52, 211, 153, 0.1); }
+    .reg-info { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .join-link { text-decoration: none; font-size: 12px; padding: 7px 12px; }
     .state-box { padding: 16px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 13px; }
     .state-box.error { background: rgba(244, 63, 94, 0.12); color: #fda4af; }
     .pill { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
@@ -246,6 +293,36 @@ export class EventsPageComponent implements OnInit {
 
   readonly selectedSlug = signal<string | null>(null);
   readonly showCancelModal = signal(false);
+  readonly searchQuery = signal('');
+  readonly typeFilter = signal<EventType | ''>('');
+  readonly modeFilter = signal<DeliveryMode | ''>('');
+
+  readonly filteredEvents = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const tp = this.typeFilter();
+    const md = this.modeFilter();
+    return this.facade.events().filter((ev) => {
+      if (q && !ev.title.toLowerCase().includes(q)) return false;
+      if (tp && ev.eventType !== tp) return false;
+      if (md && ev.deliveryMode !== md) return false;
+      return true;
+    });
+  });
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.typeFilter.set('');
+    this.modeFilter.set('');
+  }
+
+  getJoinUrl(detail: { meetingUrl: string | null; sessions: { id: string; joinUrl: string | null }[]; myRegistration?: { eventSessionId: string | null } | null }): string | null {
+    const regSessionId = detail.myRegistration?.eventSessionId;
+    if (regSessionId) {
+      const matched = detail.sessions.find((s) => s.id === regSessionId);
+      if (matched?.joinUrl) return matched.joinUrl;
+    }
+    return detail.meetingUrl || null;
+  }
   selectedSessionId: string | null = null;
   recordingConsent = false;
 
@@ -261,21 +338,23 @@ export class EventsPageComponent implements OnInit {
   }
 
   onRegister(eventId: string, slug: string, recordingEnabled: boolean): void {
-    this.facade.register(eventId, {
-      eventSessionId: this.selectedSessionId,
-      recordingConsent: recordingEnabled ? this.recordingConsent : false,
-    });
-    setTimeout(() => {
-      this.facade.loadEventBySlug(slug);
-      this.facade.loadEvents();
-    }, 300);
+    this.facade.register(
+      eventId,
+      {
+        eventSessionId: this.selectedSessionId,
+        recordingConsent: recordingEnabled ? this.recordingConsent : false,
+      },
+      () => {
+        this.facade.loadEventBySlug(slug);
+        this.facade.loadEvents();
+      }
+    );
   }
 
   onCancel(eventId: string, slug: string): void {
-    this.facade.cancelRegistration(eventId);
-    setTimeout(() => {
+    this.facade.cancelRegistration(eventId, () => {
       this.facade.loadEventBySlug(slug);
       this.facade.loadEvents();
-    }, 300);
+    });
   }
 }

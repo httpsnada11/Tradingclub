@@ -36,6 +36,9 @@ import {
       @if (facade.mutationError()) {
         <div class="alert error">{{ facade.mutationError() }}</div>
       }
+      @if (facade.mutationSuccess()) {
+        <div class="alert success">{{ facade.mutationSuccess() }}</div>
+      }
 
       <div class="filters">
         <select [(ngModel)]="statusFilter" name="statusFilter">
@@ -116,8 +119,8 @@ import {
         <div class="card" style="margin-top: 20px;">
           <h3>{{ editingId() ? 'Edit Event' : 'Create Event (Draft)' }}</h3>
           <form (ngSubmit)="saveEvent()" class="form-grid">
-            <input type="text" placeholder="Title" [(ngModel)]="formTitle" name="title" required />
-            <input type="text" placeholder="Slug (e.g. london-live-scalping)" [(ngModel)]="formSlug" name="slug" required />
+            <input type="text" placeholder="Title" [ngModel]="formTitle" (ngModelChange)="onTitleChange($event)" name="title" required />
+            <input type="text" placeholder="Slug (e.g. london-live-scalping)" [ngModel]="formSlug" (ngModelChange)="onSlugChange($event)" name="slug" required />
             <select [(ngModel)]="formType" name="eventType">
               <option value="webinar">Webinar</option>
               <option value="live">Live</option>
@@ -128,9 +131,19 @@ import {
               <option value="in_person">In Person</option>
               <option value="hybrid">Hybrid</option>
             </select>
-            <input type="text" placeholder="Starts UTC (2026-12-30T10:00:00Z)" [(ngModel)]="formStarts" name="startsAtUtc" required />
-            <input type="text" placeholder="Ends UTC (2026-12-31T10:00:00Z)" [(ngModel)]="formEnds" name="endsAtUtc" required />
-            <input type="text" placeholder="Timezone (e.g. UTC)" [(ngModel)]="formTimezone" name="timezone" required />
+            <label class="field-lbl">Starts (Local → UTC)
+              <input type="datetime-local" [(ngModel)]="formStartsLocal" name="startsAtLocal" required />
+            </label>
+            <label class="field-lbl">Ends (Local → UTC)
+              <input type="datetime-local" [(ngModel)]="formEndsLocal" name="endsAtLocal" required />
+            </label>
+            <label class="field-lbl">IANA Timezone
+              <select [(ngModel)]="formTimezone" name="timezone" required>
+                @for (tz of timezones; track tz) {
+                  <option [value]="tz">{{ tz }}</option>
+                }
+              </select>
+            </label>
             <div class="inline-field">
               <label><input type="checkbox" [(ngModel)]="formUnlimited" name="unlimited" /> Unlimited</label>
               @if (!formUnlimited) {
@@ -172,14 +185,22 @@ import {
           @for (s of detail.sessions; track s.id) {
             <div class="session-item">
               <span><strong>{{ s.title }}</strong> · {{ s.startsAtUtc | date: 'short' }}</span>
-              <button type="button" class="btn small danger" (click)="confirmDeleteSession(detail.id, s.id, s.title)" [disabled]="facade.mutationLoading()">Delete</button>
+              <div class="actions">
+                <button type="button" class="btn small secondary" (click)="startEditSession(s)" [disabled]="facade.mutationLoading()">Edit</button>
+                <button type="button" class="btn small danger" (click)="confirmDeleteSession(detail.id, s.id, s.title)" [disabled]="facade.mutationLoading()">Delete</button>
+              </div>
             </div>
           }
-          <form (ngSubmit)="addSession(detail.id)" class="inline-form">
+          <form (ngSubmit)="saveSession(detail.id)" class="inline-form">
             <input type="text" placeholder="Session title" [(ngModel)]="sessTitle" name="sessTitle" required />
             <input type="text" placeholder="Start UTC" [(ngModel)]="sessStart" name="sessStart" required />
             <input type="text" placeholder="End UTC" [(ngModel)]="sessEnd" name="sessEnd" required />
-            <button type="submit" class="btn small" [disabled]="facade.mutationLoading()">+ Add Session</button>
+            <button type="submit" class="btn small" [disabled]="facade.mutationLoading()">
+              {{ editingSessionId() ? 'Save Session' : '+ Add Session' }}
+            </button>
+            @if (editingSessionId()) {
+              <button type="button" class="btn small secondary" (click)="cancelEditSession()">Cancel</button>
+            }
           </form>
 
           <h4 style="margin: 20px 0 8px;">Registrations</h4>
@@ -252,16 +273,18 @@ import {
     .header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .actions { display: flex; gap: 8px; }
     .filters { display: flex; gap: 10px; margin: 14px 0; }
-    select, input[type="text"], input[type="number"] {
+    select, input[type="text"], input[type="number"], input[type="datetime-local"] {
       background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-subtle);
-      border-radius: 6px; padding: 7px 10px; font-size: 12px;
+      border-radius: 6px; padding: 7px 10px; font-size: 12px; width: 100%;
     }
+    .field-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-secondary); }
     .btn { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .btn.secondary { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle); }
     .btn.danger { background: var(--danger); color: #fff; }
     .btn.small { padding: 5px 10px; font-size: 11px; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .alert.error { padding: 10px 14px; border-radius: 8px; background: rgba(247, 118, 142, 0.15); color: var(--danger); font-size: 12px; margin-bottom: 12px; }
+    .alert.success { padding: 10px 14px; border-radius: 8px; background: rgba(158, 206, 106, 0.15); color: var(--success); font-size: 12px; margin-bottom: 12px; }
     .pager { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
     .inline-field { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -283,18 +306,31 @@ export class EventsComponent implements OnInit {
   editingId = signal<string | null>(null);
   pendingAction = signal<{ type: 'cancel_event' | 'delete_session'; eventId: string; sessionId?: string; label: string } | null>(null);
 
+  slugManuallyEdited = false;
   formTitle = '';
   formSlug = '';
   formType: EventType = 'webinar';
   formDelivery: DeliveryMode = 'online';
-  formStarts = '2026-12-30T10:00:00Z';
-  formEnds = '2026-12-31T10:00:00Z';
+  formStartsLocal = '2026-12-30T10:00';
+  formEndsLocal = '2026-12-31T10:00';
   formTimezone = 'UTC';
+  readonly timezones = [
+    'UTC',
+    'America/New_York',
+    'Europe/London',
+    'Europe/Berlin',
+    'Asia/Dubai',
+    'Asia/Kolkata',
+    'Asia/Singapore',
+    'Asia/Tokyo',
+    'Australia/Sydney',
+  ];
   formUnlimited = false;
   formCapacity: number | null = 20;
   formRecording = false;
   formDescription = '';
 
+  editingSessionId = signal<string | null>(null);
   sessTitle = '';
   sessStart = '';
   sessEnd = '';
@@ -332,9 +368,26 @@ export class EventsComponent implements OnInit {
 
   openCreate(): void {
     this.editingId.set(null);
+    this.slugManuallyEdited = false;
     this.formTitle = '';
     this.formSlug = '';
     this.showForm.set(true);
+  }
+
+  onTitleChange(title: string): void {
+    this.formTitle = title;
+    if (!this.editingId() && !this.slugManuallyEdited) {
+      this.formSlug = title
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+  }
+
+  onSlugChange(slug: string): void {
+    this.slugManuallyEdited = true;
+    this.formSlug = slug;
   }
 
   openEdit(ev: AdminEventListItemDto): void {
@@ -343,8 +396,8 @@ export class EventsComponent implements OnInit {
     this.formSlug = ev.slug;
     this.formType = ev.eventType;
     this.formDelivery = ev.deliveryMode;
-    this.formStarts = ev.startsAtUtc;
-    this.formEnds = ev.endsAtUtc;
+    this.formStartsLocal = this.toLocalInput(ev.startsAtUtc);
+    this.formEndsLocal = this.toLocalInput(ev.endsAtUtc);
     this.formTimezone = ev.timezone;
     this.formUnlimited = ev.capacity === null;
     this.formCapacity = ev.capacity ?? 20;
@@ -359,8 +412,8 @@ export class EventsComponent implements OnInit {
       description: this.formDescription || null,
       eventType: this.formType,
       deliveryMode: this.formDelivery,
-      startsAtUtc: this.formStarts,
-      endsAtUtc: this.formEnds,
+      startsAtUtc: new Date(this.formStartsLocal).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+      endsAtUtc: new Date(this.formEndsLocal).toISOString().replace(/\.\d{3}Z$/, 'Z'),
       timezone: this.formTimezone,
       capacity: this.formUnlimited ? null : this.formCapacity,
       recordingEnabled: this.formRecording,
@@ -374,14 +427,34 @@ export class EventsComponent implements OnInit {
     this.showForm.set(false);
   }
 
-  addSession(eventId: string): void {
-    this.facade.createSession(eventId, {
+  startEditSession(s: { id: string; title: string; startsAtUtc: string; endsAtUtc: string }): void {
+    this.editingSessionId.set(s.id);
+    this.sessTitle = s.title;
+    this.sessStart = s.startsAtUtc;
+    this.sessEnd = s.endsAtUtc;
+  }
+
+  cancelEditSession(): void {
+    this.editingSessionId.set(null);
+    this.sessTitle = '';
+    this.sessStart = '';
+    this.sessEnd = '';
+  }
+
+  saveSession(eventId: string): void {
+    const body = {
       title: this.sessTitle,
       startsAtUtc: this.sessStart,
       endsAtUtc: this.sessEnd,
       sortOrder: 1,
-    });
-    this.sessTitle = '';
+    };
+    const sid = this.editingSessionId();
+    if (sid) {
+      this.facade.updateSession(eventId, sid, body);
+    } else {
+      this.facade.createSession(eventId, body);
+    }
+    this.cancelEditSession();
   }
 
   onAttendanceChange(eventId: string, registrationId: string, status: AttendanceStatus): void {
@@ -405,5 +478,12 @@ export class EventsComponent implements OnInit {
       this.facade.deleteSession(action.eventId, action.sessionId);
     }
     this.pendingAction.set(null);
+  }
+
+  private toLocalInput(utcIso: string): string {
+    const d = new Date(utcIso);
+    if (Number.isNaN(d.getTime())) return '2026-12-30T10:00';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 }

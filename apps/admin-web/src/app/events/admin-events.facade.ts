@@ -35,6 +35,7 @@ export class AdminEventsFacade {
 
   readonly mutationLoading = signal(false);
   readonly mutationError = signal<string | null>(null);
+  readonly mutationSuccess = signal<string | null>(null);
 
   readonly events = computed(() => this.listState().data);
   readonly selectedEvent = computed(() => this.detailState().data);
@@ -96,9 +97,11 @@ export class AdminEventsFacade {
   createEvent(body: UpsertEventRequest, onSuccess?: (ev: AdminEventDetailDto) => void): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
+    this.mutationSuccess.set(null);
     this.api.createEvent(body).subscribe({
       next: (ev) => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set(`Event "${ev.title}" created as draft.`);
         this.loadEvents();
         onSuccess?.(ev);
       },
@@ -112,9 +115,11 @@ export class AdminEventsFacade {
   updateEvent(id: string, body: UpsertEventRequest): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
+    this.mutationSuccess.set(null);
     this.api.updateEvent(id, body).subscribe({
       next: (ev) => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set(`Event "${ev.title}" updated.`);
         this.detailState.set({ status: 'ready', data: ev, error: null });
         this.loadEvents();
       },
@@ -126,15 +131,15 @@ export class AdminEventsFacade {
   }
 
   publishEvent(id: string): void {
-    this.runEventAction(id, () => this.api.publishEvent(id));
+    this.runEventAction(id, () => this.api.publishEvent(id), 'Event published.');
   }
 
   cancelEvent(id: string): void {
-    this.runEventAction(id, () => this.api.cancelEvent(id));
+    this.runEventAction(id, () => this.api.cancelEvent(id), 'Event cancelled.');
   }
 
   completeEvent(id: string): void {
-    this.runEventAction(id, () => this.api.completeEvent(id));
+    this.runEventAction(id, () => this.api.completeEvent(id), 'Event marked completed.');
   }
 
   createSession(eventId: string, body: UpsertSessionRequest): void {
@@ -188,6 +193,7 @@ export class AdminEventsFacade {
     this.api.updateAttendance(eventId, registrationId, status).subscribe({
       next: () => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set(`Attendance updated to "${status}".`);
         this.loadRegistrations(eventId);
       },
       error: (err) => {
@@ -197,12 +203,18 @@ export class AdminEventsFacade {
     });
   }
 
-  private runEventAction(id: string, call: () => ReturnType<AdminEventsApiService['publishEvent']>): void {
+  private runEventAction(
+    id: string,
+    call: () => ReturnType<AdminEventsApiService['publishEvent']>,
+    successMsg = 'Action completed.'
+  ): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
+    this.mutationSuccess.set(null);
     call().subscribe({
       next: (ev) => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set(successMsg);
         this.detailState.set({ status: 'ready', data: ev, error: null });
         this.loadEvents();
         this.loadRegistrations(id);

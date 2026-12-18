@@ -74,11 +74,12 @@ export class EventsFacade {
     });
   }
 
-  register(eventId: string, request: RegisterEventRequest): void {
+  register(eventId: string, request: RegisterEventRequest, onSuccess?: () => void): void {
     this.registrationState.update((s) => ({ ...s, status: 'loading', error: null }));
     this.api.register(eventId, request).subscribe({
       next: (reg) => {
         this.registrationState.set({ status: 'ready', data: reg, error: null });
+        onSuccess?.();
       },
       error: (err) => {
         this.registrationState.update((s) => ({
@@ -90,11 +91,12 @@ export class EventsFacade {
     });
   }
 
-  cancelRegistration(eventId: string): void {
+  cancelRegistration(eventId: string, onSuccess?: () => void): void {
     this.registrationState.update((s) => ({ ...s, status: 'loading', error: null }));
     this.api.cancelMyRegistration(eventId).subscribe({
       next: () => {
         this.registrationState.set({ status: 'empty', data: null, error: null });
+        onSuccess?.();
       },
       error: (err) => {
         this.registrationState.update((s) => ({
