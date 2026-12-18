@@ -162,7 +162,7 @@ import {
                 <button type="button" class="btn small" (click)="facade.publishEvent(detail.id)" [disabled]="facade.mutationLoading()">Publish</button>
               }
               @if (detail.status === 'published') {
-                <button type="button" class="btn small danger" (click)="facade.cancelEvent(detail.id)" [disabled]="facade.mutationLoading()">Cancel Event</button>
+                <button type="button" class="btn small danger" (click)="confirmCancelEvent(detail.id, detail.title)" [disabled]="facade.mutationLoading()">Cancel Event</button>
                 <button type="button" class="btn small secondary" (click)="facade.completeEvent(detail.id)" [disabled]="facade.mutationLoading()">Complete</button>
               }
             </div>
@@ -172,7 +172,7 @@ import {
           @for (s of detail.sessions; track s.id) {
             <div class="session-item">
               <span><strong>{{ s.title }}</strong> · {{ s.startsAtUtc | date: 'short' }}</span>
-              <button type="button" class="btn small danger" (click)="facade.deleteSession(detail.id, s.id)" [disabled]="facade.mutationLoading()">Delete</button>
+              <button type="button" class="btn small danger" (click)="confirmDeleteSession(detail.id, s.id, s.title)" [disabled]="facade.mutationLoading()">Delete</button>
             </div>
           }
           <form (ngSubmit)="addSession(detail.id)" class="inline-form">
@@ -224,6 +224,28 @@ import {
           }
         </div>
       }
+
+      @if (pendingAction(); as action) {
+        <div class="modal-backdrop" role="dialog" aria-modal="true">
+          <div class="modal-card">
+            <h3>{{ action.type === 'cancel_event' ? 'Cancel Event?' : 'Delete Session?' }}</h3>
+            <p class="modal-body">
+              @if (action.type === 'cancel_event') {
+                Cancelling <strong>{{ action.label }}</strong> will mark the event as cancelled and
+                automatically cancel all active customer registrations.
+              } @else {
+                Deleting session <strong>{{ action.label }}</strong> will remove it from the event schedule.
+              }
+            </p>
+            <div class="actions" style="justify-content: flex-end; margin-top: 16px;">
+              <button type="button" class="btn secondary" (click)="pendingAction.set(null)">Keep</button>
+              <button type="button" class="btn danger" [disabled]="facade.mutationLoading()" (click)="executePendingAction()">
+                {{ action.type === 'cancel_event' ? 'Confirm Cancel Event' : 'Confirm Delete' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -245,6 +267,10 @@ import {
     .inline-field { display: flex; align-items: center; gap: 8px; font-size: 12px; }
     .session-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12px; }
     .inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-card { max-width: 420px; width: 100%; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 20px; }
+    .modal-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .modal-body { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
   `],
 })
 export class EventsComponent implements OnInit {
@@ -255,6 +281,7 @@ export class EventsComponent implements OnInit {
   typeFilter = signal<EventType | ''>('');
   showForm = signal(false);
   editingId = signal<string | null>(null);
+  pendingAction = signal<{ type: 'cancel_event' | 'delete_session'; eventId: string; sessionId?: string; label: string } | null>(null);
 
   formTitle = '';
   formSlug = '';
@@ -359,5 +386,24 @@ export class EventsComponent implements OnInit {
 
   onAttendanceChange(eventId: string, registrationId: string, status: AttendanceStatus): void {
     this.facade.updateAttendance(eventId, registrationId, status);
+  }
+
+  confirmCancelEvent(eventId: string, title: string): void {
+    this.pendingAction.set({ type: 'cancel_event', eventId, label: title });
+  }
+
+  confirmDeleteSession(eventId: string, sessionId: string, title: string): void {
+    this.pendingAction.set({ type: 'delete_session', eventId, sessionId, label: title });
+  }
+
+  executePendingAction(): void {
+    const action = this.pendingAction();
+    if (!action) return;
+    if (action.type === 'cancel_event') {
+      this.facade.cancelEvent(action.eventId);
+    } else if (action.sessionId) {
+      this.facade.deleteSession(action.eventId, action.sessionId);
+    }
+    this.pendingAction.set(null);
   }
 }

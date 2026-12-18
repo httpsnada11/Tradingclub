@@ -216,6 +216,11 @@ export class AdminEventsFacade {
 
   private extractError(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {
+      const errorsObj = err.error?.errors;
+      if (errorsObj && typeof errorsObj === 'object') {
+        const msgs = Object.values(errorsObj).flat().filter((v): v is string => typeof v === 'string');
+        if (msgs.length > 0) return msgs.join(' ');
+      }
       return err.error?.detail || err.error?.error || err.message || fallback;
     }
     return fallback;

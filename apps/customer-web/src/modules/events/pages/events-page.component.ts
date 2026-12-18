@@ -142,7 +142,7 @@ import { EventListItemDto } from '../types/events.types';
                       type="button"
                       class="btn-danger"
                       [disabled]="facade.registrationState().status === 'loading'"
-                      (click)="onCancel(detail.id, detail.slug)"
+                      (click)="showCancelModal.set(true)"
                     >
                       Cancel Registration
                     </button>
@@ -173,6 +173,31 @@ import { EventListItemDto } from '../types/events.types';
                 }
               </div>
             }
+          </div>
+        </div>
+      }
+
+      @if (showCancelModal() && facade.selectedEvent(); as detail) {
+        <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
+          <div class="modal-card">
+            <h3 id="cancel-modal-title">Cancel Registration?</h3>
+            <p class="modal-body">
+              You are about to cancel your registration for <strong>{{ detail.title }}</strong>.
+              Your seat will be released, and <strong>re-registration is not available</strong> once cancelled.
+            </p>
+            <div class="modal-actions">
+              <button type="button" class="btn-secondary" (click)="showCancelModal.set(false)">
+                Keep Registration
+              </button>
+              <button
+                type="button"
+                class="btn-danger"
+                [disabled]="facade.registrationState().status === 'loading'"
+                (click)="onCancel(detail.id, detail.slug); showCancelModal.set(false)"
+              >
+                Confirm Cancellation
+              </button>
+            </div>
           </div>
         </div>
       }
@@ -209,12 +234,18 @@ import { EventListItemDto } from '../types/events.types';
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-subtle, #262a40); background: transparent; color: inherit; cursor: pointer; }
     .btn-danger { padding: 8px 14px; border-radius: 8px; border: none; background: #e11d48; color: #fff; font-weight: 600; cursor: pointer; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-card { max-width: 420px; width: 100%; background: var(--surface-card, #141622); border: 1px solid var(--border-subtle, #262a40); border-radius: 12px; padding: 20px; }
+    .modal-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .modal-body { margin: 0 0 18px; font-size: 13px; line-height: 1.5; opacity: 0.85; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
   `],
 })
 export class EventsPageComponent implements OnInit {
   readonly facade = inject(EventsFacade);
 
   readonly selectedSlug = signal<string | null>(null);
+  readonly showCancelModal = signal(false);
   selectedSessionId: string | null = null;
   recordingConsent = false;
 
