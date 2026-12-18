@@ -18,6 +18,7 @@ export class App {
     { path: '/ai-ops', label: 'AI Operations', exact: false },
     { path: '/copy-trading', label: 'Copy Trading Safety', exact: false },
     { path: '/loyalty-ib', label: 'Loyalty & IB', exact: false },
+    { path: '/events', label: 'Events', exact: false },
     { path: '/settings', label: 'Feature Flags', exact: false },
   ];
 

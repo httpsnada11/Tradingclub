@@ -1,0 +1,363 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AdminEventsFacade } from '../events/admin-events.facade';
+import {
+  AdminEventListItemDto,
+  AttendanceStatus,
+  DeliveryMode,
+  EventStatus,
+  EventType,
+} from '../events/events.types';
+
+@Component({
+  selector: 'app-events',
+  standalone: true,
+  imports: [DatePipe, FormsModule],
+  providers: [AdminEventsFacade],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="page">
+      <div class="header-row">
+        <div>
+          <h1>Events Management</h1>
+          <p class="subtitle">Create, publish, manage sessions, and track attendee attendance.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" (click)="openCreate()" [disabled]="facade.mutationLoading()">
+            + Create Event
+          </button>
+          <button type="button" class="btn secondary" (click)="reloadList()" [disabled]="facade.listState().status === 'loading'">
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      @if (facade.mutationError()) {
+        <div class="alert error">{{ facade.mutationError() }}</div>
+      }
+
+      <div class="filters">
+        <select [(ngModel)]="statusFilter" name="statusFilter">
+          <option value="">All Statuses</option>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="completed">Completed</option>
+        </select>
+
+        <select [(ngModel)]="typeFilter" name="typeFilter">
+          <option value="">All Types</option>
+          <option value="webinar">Webinar</option>
+          <option value="live">Live</option>
+          <option value="meetup">Meetup</option>
+        </select>
+      </div>
+
+      @if (facade.listState().status === 'loading') {
+        <div class="card muted">Loading events...</div>
+      } @else if (facade.listState().status === 'error') {
+        <div class="card alert error">{{ facade.listState().error }}</div>
+      } @else if (filteredEvents().length === 0) {
+        <div class="card muted">No events match the current filter.</div>
+      } @else {
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Starts (UTC)</th>
+                <th>Seats</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ev of filteredEvents(); track ev.id) {
+                <tr>
+                  <td>
+                    <strong>{{ ev.title }}</strong>
+                    <div class="muted">{{ ev.slug }}</div>
+                  </td>
+                  <td><span class="badge info">{{ ev.eventType }}</span></td>
+                  <td><span class="badge">{{ ev.status }}</span></td>
+                  <td>{{ ev.startsAtUtc | date: 'short' }}</td>
+                  <td>
+                    @if (ev.availableSeats === null) {
+                      {{ ev.registeredCount }} / Unlimited
+                    } @else {
+                      {{ ev.registeredCount }} / {{ ev.capacity }} ({{ ev.availableSeats }} left)
+                    }
+                  </td>
+                  <td>
+                    <button type="button" class="btn small secondary" (click)="selectEvent(ev)">
+                      Manage
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <button type="button" class="btn small secondary" (click)="prevPage()" [disabled]="page() <= 1">
+              Prev
+            </button>
+            <span class="muted">Page {{ page() }}</span>
+            <button type="button" class="btn small secondary" (click)="nextPage()" [disabled]="facade.events().length < 20">
+              Next
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (showForm()) {
+        <div class="card" style="margin-top: 20px;">
+          <h3>{{ editingId() ? 'Edit Event' : 'Create Event (Draft)' }}</h3>
+          <form (ngSubmit)="saveEvent()" class="form-grid">
+            <input type="text" placeholder="Title" [(ngModel)]="formTitle" name="title" required />
+            <input type="text" placeholder="Slug (e.g. london-live-scalping)" [(ngModel)]="formSlug" name="slug" required />
+            <select [(ngModel)]="formType" name="eventType">
+              <option value="webinar">Webinar</option>
+              <option value="live">Live</option>
+              <option value="meetup">Meetup</option>
+            </select>
+            <select [(ngModel)]="formDelivery" name="deliveryMode">
+              <option value="online">Online</option>
+              <option value="in_person">In Person</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+            <input type="text" placeholder="Starts UTC (2026-12-30T10:00:00Z)" [(ngModel)]="formStarts" name="startsAtUtc" required />
+            <input type="text" placeholder="Ends UTC (2026-12-31T10:00:00Z)" [(ngModel)]="formEnds" name="endsAtUtc" required />
+            <input type="text" placeholder="Timezone (e.g. UTC)" [(ngModel)]="formTimezone" name="timezone" required />
+            <div class="inline-field">
+              <label><input type="checkbox" [(ngModel)]="formUnlimited" name="unlimited" /> Unlimited</label>
+              @if (!formUnlimited) {
+                <input type="number" placeholder="Capacity" [(ngModel)]="formCapacity" name="capacity" min="0" />
+              }
+            </div>
+            <label><input type="checkbox" [(ngModel)]="formRecording" name="recordingEnabled" /> Recording Enabled</label>
+            <input type="text" placeholder="Description (optional)" [(ngModel)]="formDescription" name="description" />
+            <div class="actions">
+              <button type="submit" class="btn" [disabled]="facade.mutationLoading()">
+                {{ facade.mutationLoading() ? 'Saving...' : 'Save' }}
+              </button>
+              <button type="button" class="btn secondary" (click)="showForm.set(false)">Cancel</button>
+            </div>
+          </form>
+        </div>
+      }
+
+      @if (facade.selectedEvent(); as detail) {
+        <div class="card" style="margin-top: 20px;">
+          <div class="header-row">
+            <div>
+              <h3>{{ detail.title }} <span class="badge">{{ detail.status }}</span></h3>
+              <p class="muted">{{ detail.slug }} · {{ detail.startsAtUtc | date: 'medium' }} ({{ detail.timezone }})</p>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn small secondary" (click)="openEdit(detail)" [disabled]="facade.mutationLoading()">Edit</button>
+              @if (detail.status === 'draft') {
+                <button type="button" class="btn small" (click)="facade.publishEvent(detail.id)" [disabled]="facade.mutationLoading()">Publish</button>
+              }
+              @if (detail.status === 'published') {
+                <button type="button" class="btn small danger" (click)="facade.cancelEvent(detail.id)" [disabled]="facade.mutationLoading()">Cancel Event</button>
+                <button type="button" class="btn small secondary" (click)="facade.completeEvent(detail.id)" [disabled]="facade.mutationLoading()">Complete</button>
+              }
+            </div>
+          </div>
+
+          <h4 style="margin: 16px 0 8px;">Sessions ({{ detail.sessions.length }})</h4>
+          @for (s of detail.sessions; track s.id) {
+            <div class="session-item">
+              <span><strong>{{ s.title }}</strong> · {{ s.startsAtUtc | date: 'short' }}</span>
+              <button type="button" class="btn small danger" (click)="facade.deleteSession(detail.id, s.id)" [disabled]="facade.mutationLoading()">Delete</button>
+            </div>
+          }
+          <form (ngSubmit)="addSession(detail.id)" class="inline-form">
+            <input type="text" placeholder="Session title" [(ngModel)]="sessTitle" name="sessTitle" required />
+            <input type="text" placeholder="Start UTC" [(ngModel)]="sessStart" name="sessStart" required />
+            <input type="text" placeholder="End UTC" [(ngModel)]="sessEnd" name="sessEnd" required />
+            <button type="submit" class="btn small" [disabled]="facade.mutationLoading()">+ Add Session</button>
+          </form>
+
+          <h4 style="margin: 20px 0 8px;">Registrations</h4>
+          @if (facade.registrationsState().status === 'loading') {
+            <div class="muted">Loading registrations...</div>
+          } @else if (facade.registrationsState().status === 'empty') {
+            <div class="muted">No registrations yet.</div>
+          } @else {
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Status</th>
+                  <th>Recording Consent</th>
+                  <th>Attendance</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of facade.registrations(); track r.registrationId) {
+                  <tr>
+                    <td>
+                      <strong>{{ r.userFullName }}</strong>
+                      <div class="muted">{{ r.userEmail }}</div>
+                    </td>
+                    <td><span class="badge">{{ r.status }}</span></td>
+                    <td>{{ r.recordingConsentAtUtc ? (r.recordingConsentAtUtc | date: 'short') : '—' }}</td>
+                    <td>
+                      <select
+                        [ngModel]="r.attendanceStatus"
+                        (ngModelChange)="onAttendanceChange(detail.id, r.registrationId, $event)"
+                        [disabled]="facade.mutationLoading()"
+                      >
+                        <option value="pending">pending</option>
+                        <option value="attended">attended</option>
+                        <option value="no_show">no_show</option>
+                      </select>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      }
+    </div>
+  `,
+  styles: [`
+    .header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 8px; }
+    .filters { display: flex; gap: 10px; margin: 14px 0; }
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-subtle);
+      border-radius: 6px; padding: 7px 10px; font-size: 12px;
+    }
+    .btn { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn.secondary { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.small { padding: 5px 10px; font-size: 11px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .alert.error { padding: 10px 14px; border-radius: 8px; background: rgba(247, 118, 142, 0.15); color: var(--danger); font-size: 12px; margin-bottom: 12px; }
+    .pager { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+    .inline-field { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .session-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12px; }
+    .inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  `],
+})
+export class EventsComponent implements OnInit {
+  readonly facade = inject(AdminEventsFacade);
+
+  page = signal(1);
+  statusFilter = signal<EventStatus | ''>('');
+  typeFilter = signal<EventType | ''>('');
+  showForm = signal(false);
+  editingId = signal<string | null>(null);
+
+  formTitle = '';
+  formSlug = '';
+  formType: EventType = 'webinar';
+  formDelivery: DeliveryMode = 'online';
+  formStarts = '2026-12-30T10:00:00Z';
+  formEnds = '2026-12-31T10:00:00Z';
+  formTimezone = 'UTC';
+  formUnlimited = false;
+  formCapacity: number | null = 20;
+  formRecording = false;
+  formDescription = '';
+
+  sessTitle = '';
+  sessStart = '';
+  sessEnd = '';
+
+  readonly filteredEvents = computed(() => {
+    const st = this.statusFilter();
+    const tp = this.typeFilter();
+    return this.facade.events().filter((e) => (!st || e.status === st) && (!tp || e.eventType === tp));
+  });
+
+  ngOnInit(): void {
+    this.reloadList();
+  }
+
+  reloadList(): void {
+    this.facade.loadEvents(this.page(), 20);
+  }
+
+  prevPage(): void {
+    if (this.page() > 1) {
+      this.page.update((p) => p - 1);
+      this.reloadList();
+    }
+  }
+
+  nextPage(): void {
+    this.page.update((p) => p + 1);
+    this.reloadList();
+  }
+
+  selectEvent(ev: AdminEventListItemDto): void {
+    this.facade.loadEvent(ev.id);
+    this.facade.loadRegistrations(ev.id);
+  }
+
+  openCreate(): void {
+    this.editingId.set(null);
+    this.formTitle = '';
+    this.formSlug = '';
+    this.showForm.set(true);
+  }
+
+  openEdit(ev: AdminEventListItemDto): void {
+    this.editingId.set(ev.id);
+    this.formTitle = ev.title;
+    this.formSlug = ev.slug;
+    this.formType = ev.eventType;
+    this.formDelivery = ev.deliveryMode;
+    this.formStarts = ev.startsAtUtc;
+    this.formEnds = ev.endsAtUtc;
+    this.formTimezone = ev.timezone;
+    this.formUnlimited = ev.capacity === null;
+    this.formCapacity = ev.capacity ?? 20;
+    this.formRecording = ev.recordingEnabled;
+    this.showForm.set(true);
+  }
+
+  saveEvent(): void {
+    const payload = {
+      title: this.formTitle,
+      slug: this.formSlug,
+      description: this.formDescription || null,
+      eventType: this.formType,
+      deliveryMode: this.formDelivery,
+      startsAtUtc: this.formStarts,
+      endsAtUtc: this.formEnds,
+      timezone: this.formTimezone,
+      capacity: this.formUnlimited ? null : this.formCapacity,
+      recordingEnabled: this.formRecording,
+    };
+    const id = this.editingId();
+    if (id) {
+      this.facade.updateEvent(id, payload);
+    } else {
+      this.facade.createEvent(payload, (created) => this.selectEvent(created));
+    }
+    this.showForm.set(false);
+  }
+
+  addSession(eventId: string): void {
+    this.facade.createSession(eventId, {
+      title: this.sessTitle,
+      startsAtUtc: this.sessStart,
+      endsAtUtc: this.sessEnd,
+      sortOrder: 1,
+    });
+    this.sessTitle = '';
+  }
+
+  onAttendanceChange(eventId: string, registrationId: string, status: AttendanceStatus): void {
+    this.facade.updateAttendance(eventId, registrationId, status);
+  }
+}
