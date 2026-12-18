@@ -1,0 +1,322 @@
+using MyBackend.Modules.Events.Api.Admin;
+using MyBackend.Modules.Events.Api.Customer;
+using MyBackend.Modules.Events.Domain;
+
+namespace MyBackend.Modules.Events.Application;
+
+public static class EventValidation
+{
+    public const int DefaultPage = 1;
+    public const int DefaultPageSize = 20;
+    public const int MaxPageSize = 100;
+    private const int MaxTimeZoneIdLength = 64;
+
+    private static readonly IReadOnlySet<string> IanaFixedNames = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CET",
+        "CST6CDT",
+        "EET",
+        "EST",
+        "EST5EDT",
+        "Factory",
+        "GMT",
+        "GMT0",
+        "Greenwich",
+        "HST",
+        "MET",
+        "MST",
+        "MST7MDT",
+        "PST8PDT",
+        "UCT",
+        "UTC",
+        "Universal",
+        "WET",
+        "Zulu"
+    };
+
+    public static Dictionary<string, string[]> ValidateEventListQuery(EventListQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        ValidatePaging(query.Page, query.PageSize, errors);
+        ValidateSort(query.Sort, errors);
+
+        if (!TryParseEventType(query.Type, out _))
+            errors["type"] = ["type must be one of: webinar, live, meetup."];
+
+        if (query.From.HasValue && query.To.HasValue && query.From > query.To)
+            errors["range"] = ["from must be earlier than or equal to to."];
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateAdminEventListQuery(AdminEventListQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        ValidatePaging(query.Page, query.PageSize, errors);
+        ValidateSort(query.Sort, errors);
+
+        if (!TryParseEventStatus(query.Status, out _))
+            errors["status"] = ["status must be one of: draft, published, cancelled, completed."];
+
+        if (!TryParseEventType(query.Type, out _))
+            errors["type"] = ["type must be one of: webinar, live, meetup."];
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateAdminRegistrationsQuery(AdminRegistrationsQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        ValidatePaging(query.Page, query.PageSize, errors);
+
+        if (!TryParseRegistrationStatus(query.Status, out _))
+            errors["status"] = ["status must be one of: registered, cancelled."];
+
+        if (!TryParseAttendanceStatus(query.AttendanceStatus, out _))
+            errors["attendanceStatus"] = ["attendanceStatus must be one of: pending, attended, no_show."];
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateCreate(CreateEventRequest request)
+        => ValidateEventFields(request.Slug, request.Title, request.EventType, request.DeliveryMode, request.StartsAtUtc, request.EndsAtUtc, request.Timezone, request.Capacity, request.Location, request.MeetingUrl);
+
+    public static Dictionary<string, string[]> ValidateUpdate(UpdateEventRequest request)
+        => ValidateEventFields(request.Slug, request.Title, request.EventType, request.DeliveryMode, request.StartsAtUtc, request.EndsAtUtc, request.Timezone, request.Capacity, request.Location, request.MeetingUrl);
+
+    public static Dictionary<string, string[]> ValidateSession(UpsertEventSessionRequest request, DateTimeOffset eventStartsAtUtc, DateTimeOffset eventEndsAtUtc)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.Title))
+            errors["title"] = ["title is required."];
+
+        if (request.StartsAtUtc is null)
+            errors["startsAtUtc"] = ["startsAtUtc is required."];
+        else if (request.StartsAtUtc.Value.Offset != TimeSpan.Zero)
+            errors["startsAtUtc"] = ["startsAtUtc must be in UTC (offset 00:00)."];
+
+        if (request.EndsAtUtc is null)
+            errors["endsAtUtc"] = ["endsAtUtc is required."];
+        else if (request.EndsAtUtc.Value.Offset != TimeSpan.Zero)
+            errors["endsAtUtc"] = ["endsAtUtc must be in UTC (offset 00:00)."];
+
+        if (request.StartsAtUtc.HasValue && request.EndsAtUtc.HasValue)
+        {
+            if (request.EndsAtUtc <= request.StartsAtUtc)
+                errors["range"] = ["endsAtUtc must be after startsAtUtc."];
+            if (request.StartsAtUtc < eventStartsAtUtc || request.EndsAtUtc > eventEndsAtUtc)
+                errors["range"] = ["session must be within the event time window."];
+        }
+
+        if (request.SortOrder is < 0)
+            errors["sortOrder"] = ["sortOrder must be zero or greater."];
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateRegistration(RegisterForEventRequest request, bool recordingEnabled)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (recordingEnabled && !request.RecordingConsent)
+            errors["recordingConsent"] = ["recordingConsent is required when recording is enabled for this event."];
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateAttendance(UpdateAttendanceRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (!TryParseAttendanceStatus(request.AttendanceStatus, out var status) || status is null)
+            errors["attendanceStatus"] = ["attendanceStatus must be one of: pending, attended, no_show."];
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateEventFields(
+        string? slug,
+        string? title,
+        string? eventType,
+        string? deliveryMode,
+        DateTimeOffset? startsAtUtc,
+        DateTimeOffset? endsAtUtc,
+        string? timezone,
+        int? capacity,
+        string? location,
+        string? meetingUrl)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (string.IsNullOrWhiteSpace(slug))
+            errors["slug"] = ["slug is required."];
+        else if (!IsValidSlug(slug))
+            errors["slug"] = ["slug must contain 3-200 chars: lowercase letters, numbers, hyphens."];
+
+        if (string.IsNullOrWhiteSpace(title))
+            errors["title"] = ["title is required."];
+        else if (title.Trim().Length > 300)
+            errors["title"] = ["title must be 300 characters or fewer."];
+
+        if (!TryParseEventType(eventType, out var parsedType) || parsedType is null)
+            errors["eventType"] = ["eventType must be one of: webinar, live, meetup."];
+
+        if (!TryParseDeliveryMode(deliveryMode, out _))
+            errors["deliveryMode"] = ["deliveryMode must be one of: online, offline, hybrid."];
+
+        if (startsAtUtc is null)
+            errors["startsAtUtc"] = ["startsAtUtc is required."];
+        else if (startsAtUtc.Value.Offset != TimeSpan.Zero)
+            errors["startsAtUtc"] = ["startsAtUtc must be in UTC (offset 00:00)."];
+
+        if (endsAtUtc is null)
+            errors["endsAtUtc"] = ["endsAtUtc is required."];
+        else if (endsAtUtc.Value.Offset != TimeSpan.Zero)
+            errors["endsAtUtc"] = ["endsAtUtc must be in UTC (offset 00:00)."];
+
+        if (startsAtUtc.HasValue && endsAtUtc.HasValue && endsAtUtc <= startsAtUtc)
+            errors["range"] = ["endsAtUtc must be after startsAtUtc."];
+
+        if (string.IsNullOrWhiteSpace(timezone))
+            errors["timezone"] = ["timezone is required."];
+        else if (!IsValidTimeZone(timezone))
+            errors["timezone"] = ["timezone must be a valid IANA timezone identifier."];
+
+        if (capacity is < 0)
+            errors["capacity"] = ["capacity must be zero or greater."];
+
+        if (location?.Length > 500)
+            errors["location"] = ["location must be 500 characters or fewer."];
+
+        if (meetingUrl?.Length > 1000)
+            errors["meetingUrl"] = ["meetingUrl must be 1000 characters or fewer."];
+
+        return errors;
+    }
+
+    public static bool IsValidSlug(string value)
+    {
+        var s = value.Trim();
+        if (s.Length is < 3 or > 200) return false;
+        foreach (var c in s)
+        {
+            if (!(char.IsLower(c) || char.IsDigit(c) || c == '-')) return false;
+        }
+        return s[0] != '-' && s[^1] != '-';
+    }
+
+    public static bool IsValidTimeZone(string timezoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timezoneId))
+            return false;
+
+        var timezone = timezoneId.Trim();
+        if (timezone.Length > MaxTimeZoneIdLength)
+            return false;
+
+        if (IanaFixedNames.Contains(timezone))
+            return true;
+
+        var hasIanaShape = timezone.StartsWith("Etc/", StringComparison.OrdinalIgnoreCase)
+            || timezone.Contains('/');
+
+        if (!hasIanaShape)
+            return false;
+
+        if (TimeZoneInfo.TryConvertWindowsIdToIanaId(timezone, out var ianaId)
+            && !string.Equals(timezone, ianaId, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (TimeZoneInfo.TryConvertIanaIdToWindowsId(timezone, out _))
+            return true;
+
+        try
+        {
+            TimeZoneInfo.FindSystemTimeZoneById(timezone);
+            return true;
+        }
+        catch (TimeZoneNotFoundException) { return false; }
+        catch (InvalidTimeZoneException) { return false; }
+    }
+
+    public static void ValidatePaging(int? page, int? pageSize, Dictionary<string, string[]> errors)
+    {
+        if (page is < 1) errors["page"] = ["page must be 1 or greater."];
+        if (pageSize is < 1 or > MaxPageSize) errors["pageSize"] = [$"pageSize must be between 1 and {MaxPageSize}."];
+    }
+
+    public static void ValidateSort(string? sort, Dictionary<string, string[]> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(sort) && !EventSorts.Allowed.Contains(sort.Trim()))
+            errors["sort"] = ["sort must be one of: startsAtAsc, startsAtDesc."];
+    }
+
+    public static (int Page, int PageSize, string Sort) NormalizePaging(int? page, int? pageSize, string? sort, string defaultSort)
+    {
+        var normalizedSort = string.IsNullOrWhiteSpace(sort) ? defaultSort : sort.Trim();
+        if (!EventSorts.Allowed.Contains(normalizedSort)) normalizedSort = defaultSort;
+        return (page.GetValueOrDefault(DefaultPage), pageSize.GetValueOrDefault(DefaultPageSize), normalizedSort);
+    }
+
+    public static bool TryParseEventType(string? value, out EventType? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "webinar": result = EventType.Webinar; return true;
+            case "live": result = EventType.Live; return true;
+            case "meetup": result = EventType.Meetup; return true;
+            default: return false;
+        }
+    }
+
+    public static bool TryParseEventStatus(string? value, out EventStatus? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "draft": result = EventStatus.Draft; return true;
+            case "published": result = EventStatus.Published; return true;
+            case "cancelled": result = EventStatus.Cancelled; return true;
+            case "completed": result = EventStatus.Completed; return true;
+            default: return false;
+        }
+    }
+
+    public static bool TryParseDeliveryMode(string? value, out EventDeliveryMode? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "online": result = EventDeliveryMode.Online; return true;
+            case "offline": result = EventDeliveryMode.Offline; return true;
+            case "hybrid": result = EventDeliveryMode.Hybrid; return true;
+            default: return false;
+        }
+    }
+
+    public static bool TryParseRegistrationStatus(string? value, out EventRegistrationStatus? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "registered": result = EventRegistrationStatus.Registered; return true;
+            case "cancelled": result = EventRegistrationStatus.Cancelled; return true;
+            default: return false;
+        }
+    }
+
+    public static bool TryParseAttendanceStatus(string? value, out EventAttendanceStatus? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "pending": result = EventAttendanceStatus.Pending; return true;
+            case "attended": result = EventAttendanceStatus.Attended; return true;
+            case "no_show":
+            case "noshow": result = EventAttendanceStatus.NoShow; return true;
+            default: return false;
+        }
+    }
+}
