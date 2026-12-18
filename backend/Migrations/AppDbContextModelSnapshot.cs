@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215063729_AddCalendarActualOutcomeAndPeriod";
+    public override string LastMigrationId => "20261217071333_AddEventsModule";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -223,6 +223,280 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("calendar_ingest_state");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int?>("CapacityNullable")
+                    .HasColumnType("integer")
+                    .HasColumnName("capacity_nullable");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("CreatedByUserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("created_by_user_id");
+
+                b.Property<string>("DeliveryMode")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("delivery_mode");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<DateTime>("EndsAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at_utc");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("event_type");
+
+                b.Property<string>("Location")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("location");
+
+                b.Property<string>("MeetingUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("meeting_url");
+
+                b.Property<bool>("RecordingEnabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("recording_enabled");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("slug");
+
+                b.Property<DateTime>("StartsAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at_utc");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Timezone")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("timezone");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("title");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("ZoomMeetingId")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("zoom_meeting_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.HasIndex("StartsAtUtc", "Status");
+
+                b.ToTable("events");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRegistrationRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AttendanceStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("pending")
+                    .HasColumnName("attendance_status");
+
+                b.Property<DateTime?>("CancelledAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_at_utc");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<Guid?>("EventSessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_session_id");
+
+                b.Property<DateTime?>("RecordingConsentAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recording_consent_at_utc");
+
+                b.Property<DateTime>("RegisteredAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("registered_at_utc");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("web")
+                    .HasColumnName("source");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("EventId", "UserId")
+                    .IsUnique();
+
+                b.HasIndex("EventSessionId", "EventId");
+
+                b.ToTable("event_registrations");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("EndsAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at_utc");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("HostName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("host_name_nullable");
+
+                b.Property<string>("JoinUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("join_url_nullable");
+
+                b.Property<int>("SortOrder")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("sort_order");
+
+                b.Property<DateTime>("StartsAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at_utc");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("title");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId", "StartsAtUtc");
+
+                b.HasIndex("Id", "EventId")
+                    .IsUnique();
+
+                b.ToTable("event_sessions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+            {
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRegistrationRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventRecord", "Event")
+                    .WithMany("Registrations")
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", "EventSession")
+                    .WithMany()
+                    .HasForeignKey("EventSessionId", "EventId")
+                    .HasPrincipalKey("Id", "EventId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Event");
+
+                b.Navigation("EventSession");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventRecord", "Event")
+                    .WithMany("Sessions")
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Event");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+            {
+                b.Navigation("Registrations");
+
+                b.Navigation("Sessions");
             });
 #pragma warning restore 612, 618
     }
