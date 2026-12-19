@@ -28,7 +28,7 @@ public static class DashboardModule
     public static IServiceCollection AddDashboardModule(this IServiceCollection services)
     {
         services.AddSingleton<IBrokerStatusProvider, InMemoryBrokerStatusProvider>();
-        services.AddSingleton<INewsProvider, InMemoryNewsProvider>();
+        services.AddScoped<INewsProvider, NewsQueryTickerProvider>();
         services.AddSingleton<IFeedProvider, InMemoryFeedProvider>();
         services.AddSingleton<IUpcomingEventsProvider, InMemoryUpcomingEventsProvider>();
         services.AddScoped<ICalendarTickerProvider, CalendarQueryTickerProvider>();

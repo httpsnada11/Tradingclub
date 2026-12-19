@@ -5,15 +5,51 @@ using MyBackend.Modules.Calendar.Domain;
 
 namespace MyBackend.Modules.Calendar.Infrastructure;
 
-public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEventStore
+public sealed class EfCalendarEventStore(IDbContextFactory<AppDbContext> factory) : ICalendarEventStore
 {
     private const int StateRowId = 1;
 
     public async Task<IReadOnlyList<CalendarStoredEvent>> GetAllAsync(CancellationToken cancellationToken)
     {
-        var rows = await dbContext.Set<CalendarEventRecord>()
+        await using var db = factory.CreateDbContext();
+        var rows = await db.Set<CalendarEventRecord>()
             .AsNoTracking()
             .OrderBy(value => value.StartsAtUtc)
+            .ThenBy(value => value.SourceValueId)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(ToStored).ToList();
+    }
+
+    public async Task<IReadOnlyList<CalendarStoredEvent>> GetRangeAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        EconomicImpact? impact,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var from = fromUtc.UtcDateTime;
+        var to = toUtc.UtcDateTime;
+        var normalizedCurrency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
+
+        var query = db.Set<CalendarEventRecord>()
+            .AsNoTracking()
+            .Where(value => value.StartsAtUtc >= from && value.StartsAtUtc <= to);
+
+        if (impact is not null)
+        {
+            query = query.Where(value => value.Impact == impact.Value);
+        }
+
+        if (normalizedCurrency is not null)
+        {
+            query = query.Where(value => value.Currency.ToUpper() == normalizedCurrency);
+        }
+
+        var rows = await query
+            .OrderBy(value => value.StartsAtUtc)
+            .ThenBy(value => value.SourceEventId)
             .ThenBy(value => value.SourceValueId)
             .ToListAsync(cancellationToken);
 
@@ -24,7 +60,8 @@ public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEven
         CalendarStoredEvent item,
         CancellationToken cancellationToken)
     {
-        var entity = await dbContext.Set<CalendarEventRecord>().FindAsync(
+        await using var db = factory.CreateDbContext();
+        var entity = await db.Set<CalendarEventRecord>().FindAsync(
             [item.SourceEventId, item.SourceValueId],
             cancellationToken);
 
@@ -32,12 +69,17 @@ public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEven
         {
             entity = new CalendarEventRecord();
             Apply(entity, item);
-            dbContext.Set<CalendarEventRecord>().Add(entity);
+            db.Set<CalendarEventRecord>().Add(entity);
+            await db.SaveChangesAsync(cancellationToken);
             return new CalendarUpsertResult(CalendarUpsertKind.Inserted, item);
         }
 
         var changed = HasChanged(entity, item);
         Apply(entity, item, updateTimestamp: changed);
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
         return new CalendarUpsertResult(
             changed ? CalendarUpsertKind.Updated : CalendarUpsertKind.Unchanged,
             item);
@@ -48,13 +90,14 @@ public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEven
         long? lastChangeId,
         CancellationToken cancellationToken)
     {
-        var state = await dbContext.Set<CalendarIngestStateRecord>()
+        await using var db = factory.CreateDbContext();
+        var state = await db.Set<CalendarIngestStateRecord>()
             .FindAsync([StateRowId], cancellationToken);
 
         if (state is null)
         {
             state = new CalendarIngestStateRecord { Id = StateRowId };
-            dbContext.Set<CalendarIngestStateRecord>().Add(state);
+            db.Set<CalendarIngestStateRecord>().Add(state);
         }
 
         state.LastReceivedUtc = receivedAtUtc.UtcDateTime;
@@ -64,11 +107,13 @@ public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEven
         }
 
         state.UpdatedAtUtc = receivedAtUtc.UtcDateTime;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<CalendarStoreState> GetStateAsync(CancellationToken cancellationToken)
     {
-        var state = await dbContext.Set<CalendarIngestStateRecord>()
+        await using var db = factory.CreateDbContext();
+        var state = await db.Set<CalendarIngestStateRecord>()
             .AsNoTracking()
             .FirstOrDefaultAsync(value => value.Id == StateRowId, cancellationToken);
 
@@ -82,8 +127,7 @@ public sealed class EfCalendarEventStore(AppDbContext dbContext) : ICalendarEven
             state.LastChangeId);
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken)
-        => dbContext.SaveChangesAsync(cancellationToken);
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private static bool HasChanged(CalendarEventRecord entity, CalendarStoredEvent item)
     {

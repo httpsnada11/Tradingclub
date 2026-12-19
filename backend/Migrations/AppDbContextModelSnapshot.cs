@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215063729_AddCalendarActualOutcomeAndPeriod";
+    public override string LastMigrationId => "20261218095206_AddNewsModule";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -223,6 +223,172 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("calendar_ingest_state");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("category");
+
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("external_id");
+
+                b.Property<string>("ImageUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("image_url");
+
+                b.Property<DateTimeOffset>("PublishedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at_utc");
+
+                b.Property<Guid>("SourceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_id");
+
+                b.Property<string>("Summary")
+                    .HasMaxLength(280)
+                    .HasColumnType("character varying(280)")
+                    .HasColumnName("summary");
+
+                b.PrimitiveCollection<string[]>("Tickers")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("tickers");
+
+                b.Property<string>("TitleEn")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title_en");
+
+                b.Property<string>("TitleEs")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title_es");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("url");
+
+                b.Property<string>("UrlHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("url_hash");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Category");
+
+                b.HasIndex("ExternalId")
+                    .IsUnique()
+                    .HasFilter("\"external_id\" IS NOT NULL");
+
+                b.HasIndex("PublishedAtUtc");
+
+                b.HasIndex("SourceId");
+
+                b.HasIndex("UrlHash")
+                    .IsUnique();
+
+                b.ToTable("news_items", "news");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsSource", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AvatarUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("avatar_url");
+
+                b.Property<bool>("Enabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("enabled");
+
+                b.Property<string>("Handle")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("handle");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Handle")
+                    .IsUnique();
+
+                b.ToTable("news_sources", "news");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.News.Domain.SavedNewsItem", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.Property<Guid>("NewsItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("news_item_id");
+
+                b.Property<DateTimeOffset>("SavedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved_at_utc");
+
+                b.HasKey("UserId", "NewsItemId");
+
+                b.HasIndex("NewsItemId");
+
+                b.HasIndex("UserId", "SavedAtUtc");
+
+                b.ToTable("news_saved_items", "news");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
+            {
+                b.HasOne("MyBackend.Modules.News.Domain.NewsSource", "Source")
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Source");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.News.Domain.SavedNewsItem", b =>
+            {
+                b.HasOne("MyBackend.Modules.News.Domain.NewsItem", "NewsItem")
+                    .WithMany()
+                    .HasForeignKey("NewsItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("NewsItem");
             });
 #pragma warning restore 612, 618
     }
