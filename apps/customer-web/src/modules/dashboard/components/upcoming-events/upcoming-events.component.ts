@@ -26,7 +26,7 @@ export class UpcomingEventsComponent {
   readonly retry = output<void>();
 
   protected readonly skeletonRows = [0, 1, 2];
-  protected readonly seeAllLink = computed(() => this.registry.routeFor('calendar') ?? '/');
+  protected readonly seeAllLink = computed(() => this.registry.routeFor('events') ?? '/');
 
   protected dateBlock(value: string) {
     return formatDateBlock(value, this.i18n.locale());
