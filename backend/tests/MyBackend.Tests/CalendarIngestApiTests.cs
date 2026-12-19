@@ -49,6 +49,8 @@ public sealed class CalendarIngestApiTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseInMemoryDatabase(_databaseName));
+        builder.Services.AddDbContextFactory<AppDbContext>(options =>
+            options.UseInMemoryDatabase(_databaseName));
         _logs = new TestLogSink();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider>(_logs));
         builder.Services.AddPlatformShared(_config);
@@ -124,7 +126,9 @@ public sealed class CalendarIngestApiTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(settings);
-        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(Guid.NewGuid().ToString("N")));
+        var dbName = Guid.NewGuid().ToString("N");
+        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+        builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
         builder.Services.AddPlatformShared(config);
         builder.Services.AddCalendarModule(config);
         var app = builder.Build();
