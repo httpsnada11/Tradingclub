@@ -66,4 +66,21 @@ public interface IEventStore
         Guid registrationId,
         EventAttendanceStatus attendanceStatus,
         CancellationToken cancellationToken);
+
+    Task<EventZoomSessionContext?> GetZoomSessionContextAsync(
+        Guid eventId,
+        Guid sessionId,
+        CancellationToken cancellationToken);
+
+    Task<bool> TryClaimZoomMeetingAsync(
+        Guid eventId,
+        Guid sessionId,
+        DateTime nowUtc,
+        CancellationToken cancellationToken);
+
+    Task SaveZoomMeetingAsync(
+        Guid eventId,
+        Guid sessionId,
+        EventZoomMeetingSave save,
+        CancellationToken cancellationToken);
 }

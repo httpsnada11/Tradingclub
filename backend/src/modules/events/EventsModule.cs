@@ -25,6 +25,7 @@ public static class EventsModule
     {
         services.AddScoped<IEventStore, EfEventStore>();
         services.AddScoped<IEventsService, EventsService>();
+        services.AddScoped<IEventsZoomService, EventsZoomService>();
         return services;
     }
 

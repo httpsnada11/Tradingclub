@@ -13,6 +13,7 @@ using Microsoft.IdentityModel.Tokens;
 using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
+using MyBackend.Modules.Events;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
 using MyBackend.Shared.Security;
@@ -43,7 +44,7 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
         builder.Services.AddCalendarModule();
         builder.Services.AddDashboardModule();
         builder.Services.AddSingleton(new ModuleRegistry(
-            new[] { DashboardModule.Manifest, CalendarModule.Manifest }
+            new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest }
                 .Concat(ScaffoldModuleCatalog.Manifests)));
 
         _app = builder.Build();

@@ -37,6 +37,21 @@ public sealed class EventSessionRecord
     public int SortOrder { get; set; }
 
     public EventRecord? Event { get; set; }
+    public EventSessionZoomMeetingRecord? ZoomMeeting { get; set; }
+}
+
+public sealed class EventSessionZoomMeetingRecord
+{
+    public Guid EventSessionId { get; set; }
+    public string? ZoomMeetingId { get; set; }
+    public string? ZoomMeetingUuid { get; set; }
+    public string SyncStatus { get; set; } = "not_synced";
+    public DateTime? LastSyncedAtUtc { get; set; }
+    public string? LastSyncErrorCode { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+
+    public EventSessionRecord? EventSession { get; set; }
 }
 
 public sealed class EventRegistrationRecord

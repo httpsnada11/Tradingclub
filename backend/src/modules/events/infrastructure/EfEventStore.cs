@@ -735,6 +735,196 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
         }
     }
 
+    public async Task<EventZoomSessionContext?> GetZoomSessionContextAsync(
+        Guid eventId,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        var evt = await dbContext.Set<EventRecord>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (evt is null)
+        {
+            throw new EventNotFoundException($"Event {eventId} was not found.");
+        }
+
+        var session = await dbContext.Set<EventSessionRecord>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                s => s.Id == sessionId && s.EventId == eventId,
+                cancellationToken);
+        if (session is null)
+        {
+            throw new EventNotFoundException($"Event {eventId} session {sessionId} was not found.");
+        }
+
+        var zoom = await dbContext.Set<EventSessionZoomMeetingRecord>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(z => z.EventSessionId == sessionId, cancellationToken);
+        var activeRegistrations = await dbContext.Set<EventRegistrationRecord>()
+            .AsNoTracking()
+            .CountAsync(
+                r => r.EventId == eventId
+                    && r.EventSessionId == sessionId
+                    && r.Status == StatusRegistered,
+                cancellationToken);
+
+        return new EventZoomSessionContext(
+            eventId,
+            sessionId,
+            evt.Title,
+            evt.Description,
+            evt.Status,
+            evt.Timezone,
+            evt.StartsAtUtc,
+            evt.EndsAtUtc,
+            session.Title,
+            session.StartsAtUtc,
+            session.EndsAtUtc,
+            activeRegistrations,
+            ToZoomStatus(zoom));
+    }
+
+    public async Task<bool> TryClaimZoomMeetingAsync(
+        Guid eventId,
+        Guid sessionId,
+        DateTime nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var evt = await LockEventAsync(eventId, cancellationToken);
+            if (evt is null)
+            {
+                throw new EventNotFoundException($"Event {eventId} was not found.");
+            }
+
+            var session = await dbContext.Set<EventSessionRecord>()
+                .SingleOrDefaultAsync(
+                    s => s.Id == sessionId && s.EventId == eventId,
+                    cancellationToken);
+            if (session is null)
+            {
+                throw new EventNotFoundException($"Event {eventId} session {sessionId} was not found.");
+            }
+
+            var zoom = await dbContext.Set<EventSessionZoomMeetingRecord>()
+                .SingleOrDefaultAsync(z => z.EventSessionId == sessionId, cancellationToken);
+
+            if (zoom is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(zoom.ZoomMeetingId)
+                    || !string.IsNullOrWhiteSpace(zoom.ZoomMeetingUuid))
+                {
+                    throw new EventZoomConflictException("This session already has a Zoom meeting.");
+                }
+
+                if (zoom.SyncStatus == EventZoomSyncStatuses.Syncing)
+                {
+                    return false;
+                }
+
+                zoom.SyncStatus = EventZoomSyncStatuses.Syncing;
+                zoom.LastSyncErrorCode = null;
+                zoom.UpdatedAtUtc = nowUtc;
+            }
+            else
+            {
+                dbContext.Set<EventSessionZoomMeetingRecord>().Add(new EventSessionZoomMeetingRecord
+                {
+                    EventSessionId = sessionId,
+                    SyncStatus = EventZoomSyncStatuses.Syncing,
+                    CreatedAtUtc = nowUtc,
+                    UpdatedAtUtc = nowUtc
+                });
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception)
+        {
+            if (!TryTranslateWriteFailure(exception, out var conflict))
+            {
+                throw;
+            }
+
+            throw conflict;
+        }
+        catch (PostgresException exception)
+        {
+            if (!TryTranslateSqlState(exception.SqlState, out var conflict))
+            {
+                throw;
+            }
+
+            throw conflict;
+        }
+    }
+
+    public async Task SaveZoomMeetingAsync(
+        Guid eventId,
+        Guid sessionId,
+        EventZoomMeetingSave save,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var evt = await LockEventAsync(eventId, cancellationToken);
+            if (evt is null)
+            {
+                throw new EventNotFoundException($"Event {eventId} was not found.");
+            }
+
+            var session = await dbContext.Set<EventSessionRecord>()
+                .SingleOrDefaultAsync(
+                    s => s.Id == sessionId && s.EventId == eventId,
+                    cancellationToken);
+            if (session is null)
+            {
+                throw new EventNotFoundException($"Event {eventId} session {sessionId} was not found.");
+            }
+
+            var zoom = await dbContext.Set<EventSessionZoomMeetingRecord>()
+                .SingleOrDefaultAsync(z => z.EventSessionId == sessionId, cancellationToken);
+            if (zoom is null)
+            {
+                throw new EventNotFoundException($"Zoom meeting link for session {sessionId} was not found.");
+            }
+
+            zoom.ZoomMeetingId = NormalizeZoomValue(save.ZoomMeetingId, 120);
+            zoom.ZoomMeetingUuid = NormalizeZoomValue(save.ZoomMeetingUuid, 191);
+            zoom.SyncStatus = save.SyncStatus;
+            zoom.LastSyncedAtUtc = save.LastSyncedAtUtc;
+            zoom.LastSyncErrorCode = NormalizeZoomValue(save.LastSyncErrorCode, 64);
+            zoom.UpdatedAtUtc = save.UpdatedAtUtc;
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+        {
+            if (!TryTranslateWriteFailure(exception, out var conflict))
+            {
+                throw;
+            }
+
+            throw conflict;
+        }
+        catch (PostgresException exception)
+        {
+            if (!TryTranslateSqlState(exception.SqlState, out var conflict))
+            {
+                throw;
+            }
+
+            throw conflict;
+        }
+    }
+
     public async Task<PagedResult<EventRegistrant>> ListRegistrationsAsync(
         Guid eventId,
         EventRegistrationStatus? status,
@@ -822,6 +1012,34 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
         => dbContext.Set<EventRecord>()
             .FromSql($"SELECT * FROM \"events\" WHERE \"id\" = {eventId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
+
+    private static EventZoomMeetingStatus? ToZoomStatus(EventSessionZoomMeetingRecord? zoom)
+        => zoom is null
+            ? null
+            : new EventZoomMeetingStatus(
+                zoom.EventSessionId,
+                zoom.EventSessionId,
+                zoom.ZoomMeetingId,
+                zoom.ZoomMeetingUuid,
+                zoom.SyncStatus,
+                zoom.LastSyncedAtUtc,
+                zoom.LastSyncErrorCode,
+                null,
+                null,
+                null,
+                null,
+                null);
+
+    private static string? NormalizeZoomValue(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var normalized = value.Trim();
+        return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
+    }
 
     private Task<EventRegistrationRecord?> LockRegistrationAsync(
         Guid eventId,

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217071333_AddEventsModule";
+    public override string LastMigrationId => "20261218174456_AddEventSessionZoomMeetings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -447,6 +447,65 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("event_sessions");
             });
 
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionZoomMeetingRecord", b =>
+            {
+                b.Property<Guid>("EventSessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_session_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("LastSyncErrorCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("last_sync_error_code");
+
+                b.Property<DateTime?>("LastSyncedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_synced_at_utc");
+
+                b.Property<string>("SyncStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("not_synced")
+                    .HasColumnName("sync_status");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("ZoomMeetingId")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("zoom_meeting_id");
+
+                b.Property<string>("ZoomMeetingUuid")
+                    .HasMaxLength(191)
+                    .HasColumnType("character varying(191)")
+                    .HasColumnName("zoom_meeting_uuid");
+
+                b.HasKey("EventSessionId");
+
+                b.HasIndex("ZoomMeetingId")
+                    .IsUnique()
+                    .HasFilter("\"zoom_meeting_id\" IS NOT NULL AND \"zoom_meeting_id\" <> ''");
+
+                b.HasIndex("ZoomMeetingUuid")
+                    .IsUnique()
+                    .HasFilter("\"zoom_meeting_uuid\" IS NOT NULL AND \"zoom_meeting_uuid\" <> ''");
+
+                b.ToTable("event_session_zoom_meetings", t =>
+                    {
+                        t.HasCheckConstraint("CK_esz_meeting_id_not_empty", "\"zoom_meeting_id\" IS NULL OR \"zoom_meeting_id\" <> ''");
+
+                        t.HasCheckConstraint("CK_esz_meeting_uuid_not_empty", "\"zoom_meeting_uuid\" IS NULL OR \"zoom_meeting_uuid\" <> ''");
+                    });
+            });
+
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
             {
                 b.HasOne("MyBackend.Models.User", null)
@@ -492,11 +551,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Event");
             });
 
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionZoomMeetingRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", "EventSession")
+                    .WithOne("ZoomMeeting")
+                    .HasForeignKey("MyBackend.Modules.Events.Infrastructure.EventSessionZoomMeetingRecord", "EventSessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("EventSession");
+            });
+
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
             {
                 b.Navigation("Registrations");
 
                 b.Navigation("Sessions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+            {
+                b.Navigation("ZoomMeeting");
             });
 #pragma warning restore 612, 618
     }

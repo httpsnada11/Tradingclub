@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MyBackend.Modules.Events.Api.Customer;
 using MyBackend.Modules.Events.Application;
+using MyBackend.Modules.Events.Domain;
 using MyBackend.Shared.Security;
 
 namespace MyBackend.Modules.Events.Api.Admin;
@@ -49,6 +50,18 @@ public static class AdminEventEndpoints
 
         group.MapPatch("/{eventId:guid}/registrations/{registrationId:guid}/attendance", UpdateAttendance)
             .WithName("UpdateAdminEventAttendance");
+
+        group.MapPost("/{eventId:guid}/sessions/{sessionId:guid}/zoom", CreateZoomMeeting)
+            .WithName("CreateAdminEventSessionZoomMeeting");
+
+        group.MapGet("/{eventId:guid}/sessions/{sessionId:guid}/zoom", GetZoomMeeting)
+            .WithName("GetAdminEventSessionZoomMeeting");
+
+        group.MapPut("/{eventId:guid}/sessions/{sessionId:guid}/zoom", UpdateZoomMeeting)
+            .WithName("UpdateAdminEventSessionZoomMeeting");
+
+        group.MapDelete("/{eventId:guid}/sessions/{sessionId:guid}/zoom", DeleteZoomMeeting)
+            .WithName("DeleteAdminEventSessionZoomMeeting");
 
         return app;
     }
@@ -253,4 +266,87 @@ public static class AdminEventEndpoints
             return EventEndpointErrors.ToProblem(exception);
         }
     }
+
+    private static async Task<IResult> CreateZoomMeeting(
+        Guid eventId,
+        Guid sessionId,
+        IEventsZoomService zoom,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await zoom.CreateMeetingAsync(eventId, sessionId, cancellationToken);
+            return Results.Ok(ToDto(result));
+        }
+        catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
+        {
+            return EventEndpointErrors.ToProblem(exception);
+        }
+    }
+
+    private static async Task<IResult> GetZoomMeeting(
+        Guid eventId,
+        Guid sessionId,
+        IEventsZoomService zoom,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await zoom.GetMeetingAsync(eventId, sessionId, cancellationToken);
+            return Results.Ok(ToDto(result));
+        }
+        catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
+        {
+            return EventEndpointErrors.ToProblem(exception);
+        }
+    }
+
+    private static async Task<IResult> UpdateZoomMeeting(
+        Guid eventId,
+        Guid sessionId,
+        IEventsZoomService zoom,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await zoom.UpdateMeetingAsync(eventId, sessionId, cancellationToken);
+            return Results.Ok(ToDto(result));
+        }
+        catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
+        {
+            return EventEndpointErrors.ToProblem(exception);
+        }
+    }
+
+    private static async Task<IResult> DeleteZoomMeeting(
+        Guid eventId,
+        Guid sessionId,
+        IEventsZoomService zoom,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await zoom.DeleteMeetingAsync(eventId, sessionId, cancellationToken);
+            return Results.NoContent();
+        }
+        catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
+        {
+            return EventEndpointErrors.ToProblem(exception);
+        }
+    }
+
+    private static AdminEventZoomMeetingDto ToDto(EventZoomMeetingStatus status)
+        => new(
+            status.EventId,
+            status.SessionId,
+            status.HasLocalLink,
+            status.ZoomMeetingId,
+            status.SyncStatus,
+            status.LastSyncedAtUtc,
+            status.LastSyncErrorCode,
+            status.Topic,
+            status.StartTime,
+            status.Duration,
+            status.Timezone,
+            status.ZoomStatus);
 }

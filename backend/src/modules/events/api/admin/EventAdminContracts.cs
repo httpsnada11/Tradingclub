@@ -132,3 +132,17 @@ public sealed record AdminPagedResponseDto<T>(
     int Page,
     int PageSize,
     int TotalCount);
+
+public sealed record AdminEventZoomMeetingDto(
+    Guid EventId,
+    Guid SessionId,
+    bool HasLocalLink,
+    string? ZoomMeetingId,
+    string SyncStatus,
+    DateTime? LastSyncedAtUtc,
+    string? LastSyncErrorCode,
+    string? Topic,
+    string? StartTime,
+    int? Duration,
+    string? Timezone,
+    string? ZoomStatus);

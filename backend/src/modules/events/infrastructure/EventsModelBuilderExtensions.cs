@@ -53,6 +53,36 @@ public static class EventsModelBuilderExtensions
             .HasForeignKey(s => s.EventId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        var zoomMeetings = modelBuilder.Entity<EventSessionZoomMeetingRecord>();
+        zoomMeetings.ToTable("event_session_zoom_meetings", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_esz_meeting_id_not_empty",
+                "\"zoom_meeting_id\" IS NULL OR \"zoom_meeting_id\" <> ''");
+            table.HasCheckConstraint(
+                "CK_esz_meeting_uuid_not_empty",
+                "\"zoom_meeting_uuid\" IS NULL OR \"zoom_meeting_uuid\" <> ''");
+        });
+        zoomMeetings.HasKey(z => z.EventSessionId);
+        zoomMeetings.Property(z => z.EventSessionId).HasColumnName("event_session_id");
+        zoomMeetings.Property(z => z.ZoomMeetingId).HasColumnName("zoom_meeting_id").HasMaxLength(120);
+        zoomMeetings.Property(z => z.ZoomMeetingUuid).HasColumnName("zoom_meeting_uuid").HasMaxLength(191);
+        zoomMeetings.Property(z => z.SyncStatus).HasColumnName("sync_status").HasMaxLength(32).IsRequired().HasDefaultValue("not_synced");
+        zoomMeetings.Property(z => z.LastSyncedAtUtc).HasColumnName("last_synced_at_utc");
+        zoomMeetings.Property(z => z.LastSyncErrorCode).HasColumnName("last_sync_error_code").HasMaxLength(64);
+        zoomMeetings.Property(z => z.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        zoomMeetings.Property(z => z.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
+        zoomMeetings.HasIndex(z => z.ZoomMeetingId)
+            .IsUnique()
+            .HasFilter("\"zoom_meeting_id\" IS NOT NULL AND \"zoom_meeting_id\" <> ''");
+        zoomMeetings.HasIndex(z => z.ZoomMeetingUuid)
+            .IsUnique()
+            .HasFilter("\"zoom_meeting_uuid\" IS NOT NULL AND \"zoom_meeting_uuid\" <> ''");
+        zoomMeetings.HasOne(z => z.EventSession)
+            .WithOne(s => s.ZoomMeeting)
+            .HasForeignKey<EventSessionZoomMeetingRecord>(z => z.EventSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         var registrations = modelBuilder.Entity<EventRegistrationRecord>();
         registrations.ToTable("event_registrations");
         registrations.HasKey(r => r.Id);

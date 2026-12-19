@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using MyBackend.Modules.Events.Application;
 using MyBackend.Modules.Events.Domain;
@@ -8,7 +9,13 @@ namespace MyBackend.Modules.Events.Api.Customer;
 internal static class EventEndpointErrors
 {
     public static bool IsKnown(Exception exception) => exception is
-        EventsValidationException or EventsNotFoundException or EventNotFoundException or EventConflictException;
+        EventsValidationException
+        or EventsNotFoundException
+        or EventNotFoundException
+        or EventConflictException
+        or EventZoomConflictException
+        or EventZoomPersistenceException
+        or EventZoomRemoteException;
 
     public static IResult ToProblem(Exception exception) => exception switch
     {
@@ -26,8 +33,37 @@ internal static class EventEndpointErrors
             title: "Event conflict",
             detail: conflict.Message,
             statusCode: StatusCodes.Status409Conflict),
+        EventZoomConflictException conflict => Results.Problem(
+            title: "Zoom conflict",
+            detail: conflict.Message,
+            statusCode: StatusCodes.Status409Conflict),
+        EventZoomPersistenceException persistence => Results.Problem(
+            title: "Zoom state unavailable",
+            detail: persistence.Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable),
+        EventZoomRemoteException remote => Results.Problem(
+            title: "Zoom unavailable",
+            detail: remote.Message,
+            statusCode: RemoteStatus(remote)),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
     };
+
+    private static int RemoteStatus(EventZoomRemoteException remote)
+    {
+        if (remote.ZoomErrorCode == "timeout")
+        {
+            return StatusCodes.Status504GatewayTimeout;
+        }
+
+        return remote.ZoomStatusCode switch
+        {
+            HttpStatusCode.NotFound => StatusCodes.Status409Conflict,
+            HttpStatusCode.RequestTimeout => StatusCodes.Status504GatewayTimeout,
+            HttpStatusCode.TooManyRequests => StatusCodes.Status503ServiceUnavailable,
+            { } status when (int)status >= 500 => StatusCodes.Status502BadGateway,
+            _ => StatusCodes.Status502BadGateway
+        };
+    }
 }
 
 public static class CustomerEventEndpoints
