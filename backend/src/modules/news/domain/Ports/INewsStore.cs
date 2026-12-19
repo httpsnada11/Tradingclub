@@ -12,6 +12,8 @@ public interface INewsStore
     Task<bool> ExistsByUrlHashAsync(string urlHash, CancellationToken cancellationToken);
     Task<bool> ExistsByExternalIdAsync(string externalId, CancellationToken cancellationToken);
     Task AddItemAsync(NewsItem item, CancellationToken cancellationToken);
+    Task<IReadOnlyList<NewsItem>> GetRecentBySourceHandleAsync(string handle, int limit, CancellationToken cancellationToken);
+    Task SetImageUrlAsync(Guid itemId, string imageUrl, CancellationToken cancellationToken);
     Task<NewsItem?> GetItemAsync(Guid id, CancellationToken cancellationToken);
     Task<NewsItemPage> GetFeedAsync(NewsPageQuery query, CancellationToken cancellationToken);
     Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken);

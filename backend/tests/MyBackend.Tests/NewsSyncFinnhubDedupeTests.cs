@@ -68,6 +68,24 @@ public sealed class NewsSyncFinnhubDedupeTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<NewsItem>> GetRecentBySourceHandleAsync(string handle, int limit, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<NewsItem>>(Items
+                .Where(i => string.Equals(i.Source?.Handle, handle, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(i => i.PublishedAtUtc)
+                .Take(limit)
+                .ToList());
+
+        public Task SetImageUrlAsync(Guid itemId, string imageUrl, CancellationToken cancellationToken)
+        {
+            var item = Items.FirstOrDefault(i => i.Id == itemId);
+            if (item is not null)
+            {
+                item.ImageUrl = imageUrl;
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task<NewsItem?> GetItemAsync(Guid id, CancellationToken cancellationToken)
             => Task.FromResult(Items.FirstOrDefault(i => i.Id == id));
 

@@ -35,6 +35,17 @@ public static class NewsModule
         services.AddScoped<INewsSyncService, NewsSyncService>();
         services.AddSingleton<InMemoryNewsProvider>();
         services.AddSingleton<FinnhubNewsProvider>();
+        services.AddSingleton<INewsCoverSource, CointelegraphRssCoverSource>();
+        services.AddHttpClient(CointelegraphRssCoverSource.HttpClientName, (_, client) =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("TradingClubNewsBot/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/rss+xml, application/xml;q=0.9, text/xml;q=0.8");
+            client.MaxResponseContentBufferSize = 1024 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+        });
         services.AddHttpClient(FinnhubNewsProvider.HttpClientName, (serviceProvider, client) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<NewsOptions>>().Value.Finnhub;

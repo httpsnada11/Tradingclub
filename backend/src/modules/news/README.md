@@ -14,8 +14,9 @@ Owns curated market/news feed items, source metadata, and per-user saved items.
 - `infrastructure`: EF store, deterministic in-memory provider, hosted sync worker.
 
 ## Data source
-- Pull-model sync via `INewsProvider` (mock now). Real RSS/licensed provider can replace it behind the same port.
+- Pull-model sync via `INewsProvider` (`Finnhub` by default, `Mock` selectable). Real RSS/licensed provider can replace it behind the same port.
 - Sync interval: `News:SyncIntervalSeconds` (default 300). Dedupes by canonical URL SHA-256 hash.
+- Cover enrichment: Cointelegraph's public RSS feed supplies a real story cover when the provider image is missing or a generic publisher logo. Titles are normalized (lowercase, plain quotes/dashes, punctuation stripped, whitespace collapsed) before matching. The parsed feed is cached in memory for 10 minutes; feed failures are logged and never stop the sync.
 
 ## Public contract
 - `Contracts/INewsQuery.LatestHeadlinesAsync(count)` returns title/source/url/publishedAtUtc.
@@ -27,11 +28,18 @@ In `appsettings.json` / user-secrets:
 "News": {
   "SyncIntervalSeconds": 300,
   "ShowImages": true,
-  "ImageHostAllowlist": [ "images.example.com", "cdn.example.com" ],
-  "MaxPageSize": 50
+  "MaxPageSize": 50,
+  "Images": {
+    "GenericPatterns": [ "static2.finnhub.io/file/publicdatany/hmpimage/" ],
+    "AllowedImageHosts": [ "s3-images.ctmedia.io" ]
+  },
+  "Rss": {
+    "Enabled": true,
+    "CointelegraphUrl": "https://cointelegraph.com/rss"
+  }
 }
 ```
-No provider API keys required for mock. Future provider keys must be supplied via config/user-secrets/env vars only (never committed).
+`Rss:Enabled` defaults to true in Development and false elsewhere until the feed is confirmed. Cover URLs must be https on `Images:AllowedImageHosts`. No provider API keys are required for mock. Provider keys must be supplied via config/user-secrets/env vars only (never committed).
 
 ## Security notes
 - Provider content treated as untrusted plain text (no HTML rendering).

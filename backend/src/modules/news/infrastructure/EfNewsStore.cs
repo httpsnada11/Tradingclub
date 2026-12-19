@@ -78,6 +78,35 @@ public sealed class EfNewsStore : INewsStore
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<NewsItem>> GetRecentBySourceHandleAsync(
+        string handle,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var db = _factory.CreateDbContext();
+        var normalized = handle.Trim().ToLowerInvariant();
+        return await db.Set<NewsItem>()
+            .AsNoTracking()
+            .Include(item => item.Source)
+            .Where(item => item.Source!.Handle == normalized)
+            .OrderByDescending(item => item.PublishedAtUtc)
+            .Take(Math.Clamp(limit, 1, 500))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task SetImageUrlAsync(Guid itemId, string imageUrl, CancellationToken cancellationToken)
+    {
+        await using var db = _factory.CreateDbContext();
+        var item = await db.Set<NewsItem>().FindAsync([itemId], cancellationToken);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.ImageUrl = imageUrl;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<NewsItem?> GetItemAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = _factory.CreateDbContext();
