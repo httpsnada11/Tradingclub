@@ -29,6 +29,9 @@ export const dashboardTranslations: Translations = {
     'dashboard.feed.title': "What's new",
     'dashboard.feed.tag.calendar': 'Calendar',
     'dashboard.feed.tag.notification': 'Notification',
+    'dashboard.feed.tag.news': 'News',
+    'dashboard.feed.open': 'Open',
+    'dashboard.feed.opensInNewTab': 'Opens in a new tab',
     'dashboard.feed.loadMore': 'Load more',
     'dashboard.feed.loadingMore': 'Loading…',
     'dashboard.feed.errorTitle': 'Could not load updates',
@@ -54,4 +57,60 @@ export const dashboardTranslations: Translations = {
     'dashboard.features.journal.subtitle': "Log today's trades",
     'dashboard.features.journal.cta': 'Open journal',
   },
-};
+  es: {
+    'module.dashboard.name': 'Panel',
+    'module.dashboard.description':
+      'Tu base de operaciones: noticias, calendario, eventos y accesos rápidos.',
+
+    'dashboard.ticker.aria': 'Titulares en vivo y calendario económico',
+    'dashboard.ticker.forecast': 'Previsión',
+    'dashboard.ticker.errorTitle': 'No se pudo cargar el ticker',
+    'dashboard.ticker.emptyTitle': 'Aún no hay titulares',
+    'dashboard.ticker.emptyMessage': 'Las noticias y el calendario aparecerán aquí.',
+    'dashboard.ticker.newsUnavailable': 'Titulares no disponibles temporalmente',
+    'dashboard.ticker.calendarUnavailable': 'Calendario no disponible temporalmente',
+
+    'dashboard.broker.pendingTitle': 'Verificación de cuenta pendiente',
+    'dashboard.broker.pendingMessage':
+      'Tu cuenta {broker} está pendiente de verificación. Abre tu cuenta para completar el registro.',
+    'dashboard.broker.openAccount': 'Abrir mi cuenta',
+
+    'dashboard.hero.welcome': 'Bienvenido de nuevo,',
+    'dashboard.hero.subtitle':
+      'Abre una app desde el menú Apps o continúa donde lo dejaste abajo.',
+    'dashboard.hero.errorTitle': 'No se pudo cargar el saludo',
+    'dashboard.hero.emptyTitle': 'Aún no hay resumen',
+    'dashboard.hero.emptyMessage': 'Completa tu perfil para ver tu resumen.',
+
+    'dashboard.feed.title': 'Novedades',
+    'dashboard.feed.tag.calendar': 'Calendario',
+    'dashboard.feed.tag.notification': 'Notificación',
+    'dashboard.feed.tag.news': 'Noticias',
+    'dashboard.feed.open': 'Abrir',
+    'dashboard.feed.opensInNewTab': 'Se abre en una pestaña nueva',
+    'dashboard.feed.loadMore': 'Cargar más',
+    'dashboard.feed.loadingMore': 'Cargando…',
+    'dashboard.feed.errorTitle': 'No se pudieron cargar las novedades',
+    'dashboard.feed.emptyTitle': 'No hay novedades ahora mismo',
+    'dashboard.feed.emptyMessage': 'Vuelve pronto para ver las últimas novedades.',
+
+    'dashboard.events.title': 'Próximos eventos',
+    'dashboard.events.subtitle': 'Sesiones en vivo, talleres y llamadas de la comunidad.',
+    'dashboard.events.seeAll': 'Ver todo',
+    'dashboard.events.online': 'En línea',
+    'dashboard.events.youtube': 'YouTube',
+    'dashboard.events.action.register': 'Registrarse',
+    'dashboard.events.action.join': 'Unirse',
+    'dashboard.events.errorTitle': 'No se pudieron cargar los eventos',
+    'dashboard.events.emptyTitle': 'No hay próximos eventos',
+    'dashboard.events.emptyMessage': 'Las próximas sesiones aparecerán aquí.',
+
+    'dashboard.features.aria': 'Accesos rápidos',
+    'dashboard.features.tradingAi.subtitle': 'Pregunta al asistente',
+    'dashboard.features.tradingAi.cta': 'Abrir asistente',
+    'dashboard.features.calendar.subtitle': 'No te lo pierdas',
+    'dashboard.features.calendar.cta': 'Ver la semana',
+    'dashboard.features.journal.subtitle': 'Registra tus operaciones',
+    'dashboard.features.journal.cta': 'Abrir diario',
+  },
+} as unknown as Translations;

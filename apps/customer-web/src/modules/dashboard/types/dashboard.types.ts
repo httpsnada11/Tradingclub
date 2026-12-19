@@ -44,7 +44,7 @@ export interface DashboardTicker {
   calendarAvailable: boolean;
 }
 
-export type FeedItemType = 'calendar' | 'notification';
+export type FeedItemType = 'calendar' | 'notification' | 'news';
 
 export interface FeedItem {
   id: string;
@@ -52,6 +52,7 @@ export interface FeedItem {
   title: string;
   subtitle: string;
   occurredAt: string;
+  url?: string | null;
 }
 
 export interface FeedPage {
