@@ -175,6 +175,60 @@ describe('NewsPageComponent', () => {
     }
   });
 
+  it('shows outline bookmark when unsaved and filled bookmark when saved without changing button styling', () => {
+    (facade.visibleItems as jasmine.Spy).and.returnValue([{ ...feedItem, saved: false }]);
+    (facade.items as jasmine.Spy).and.returnValue([{ ...feedItem, saved: false }]);
+    const unsavedFixture = TestBed.createComponent(NewsPageComponent);
+    (unsavedFixture.componentInstance as any).f = facade;
+    unsavedFixture.detectChanges();
+
+    const unsavedBtn: HTMLButtonElement = unsavedFixture.nativeElement.querySelector('.news-action--save');
+    const unsavedIcon = unsavedBtn.querySelector('.news-action__icon--bookmark') as SVGElement;
+    const unsavedStyle = getComputedStyle(unsavedBtn);
+    const unsavedBg = unsavedStyle.backgroundColor;
+    const unsavedBorder = unsavedStyle.borderTopColor;
+    const unsavedColor = unsavedStyle.color;
+
+    expect(unsavedBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(unsavedBtn.getAttribute('aria-label')).toBe('Save');
+    expect(unsavedBtn.textContent?.trim()).toBe('Save');
+    expect(unsavedIcon.getAttribute('fill')).toBe('none');
+    expect(unsavedIcon.classList.contains('is-saved')).toBe(false);
+
+    (facade.visibleItems as jasmine.Spy).and.returnValue([{ ...feedItem, saved: true }]);
+    (facade.items as jasmine.Spy).and.returnValue([{ ...feedItem, saved: true }]);
+    const savedFixture = TestBed.createComponent(NewsPageComponent);
+    (savedFixture.componentInstance as any).f = facade;
+    savedFixture.detectChanges();
+
+    const savedBtn: HTMLButtonElement = savedFixture.nativeElement.querySelector('.news-action--save');
+    const savedIcon = savedBtn.querySelector('.news-action__icon--bookmark') as SVGElement;
+    const savedStyle = getComputedStyle(savedBtn);
+
+    expect(savedBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(savedBtn.getAttribute('aria-label')).toBe('Saved');
+    expect(savedBtn.textContent?.trim()).toBe('Saved');
+    expect(savedIcon.getAttribute('fill')).toBe('currentColor');
+    expect(savedIcon.classList.contains('is-saved')).toBe(true);
+
+    expect(savedBtn.className).toBe(unsavedBtn.className);
+    expect(savedStyle.backgroundColor).toBe(unsavedBg);
+    expect(savedStyle.borderTopColor).toBe(unsavedBorder);
+    expect(savedStyle.color).toBe(unsavedColor);
+  });
+
+  it('keeps share and view-original actions as the same action button type without pressed-state styling hooks', () => {
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.news-action');
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('button.news-action:not(.news-action--save)');
+    const saveBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--save');
+
+    expect(link.className).toBe('news-action');
+    expect(shareBtn.className).toBe('news-action');
+    expect(saveBtn.className).toContain('news-action');
+    expect(shareBtn.getAttribute('aria-pressed')).toBeNull();
+    expect(link.getAttribute('aria-pressed')).toBeNull();
+  });
+
   it('publishes analyse event and navigates to trading-ai', () => {
     (facade.visibleItems as any).and.returnValue([
       { id: '1', title: 'T', sourceName: 'R', url: 'https://x.com', category: 'forex', tickers: ['EURUSD'] },
