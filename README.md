@@ -87,6 +87,19 @@ packages/ui/styles/theme.css       # shared colour design tokens
    registry builds routes and the Apps menu from those manifests — no hardcoded
    paths in the shell.
 
+
+## News module
+
+- Backend: `backend/src/modules/news/` owns schema `news` (`news_sources`, `news_items`, `news_saved_items`).
+- Customer API (`CustomerOnly`, rate-limited): `GET /api/news/items?category&q&cursor&limit&lang`, `GET /api/news/categories`, `GET /api/news/new-count?since`, `GET /api/news/saved`, `PUT/DELETE /api/news/saved/{itemId}`.
+- Cursor paging (newest-first), query length validation, per-user saved scope, ES title fallback to EN.
+- Sync: pull-model `INewsProvider` (`Finnhub` by default, `Mock` selectable) via hosted background worker; dedupe by canonical URL SHA-256 hash. With an empty `News:Finnhub:ApiKey` the provider returns no items and logs one warning; the app and dashboard ticker keep running.
+- Public contract: `INewsQuery.LatestHeadlinesAsync(count)`; dashboard ticker uses an adapter only (no news internals).
+- Config placeholders (no secrets committed): `News:SyncIntervalSeconds`, `News:ShowImages`, `News:ImageHostAllowlist`, `News:MaxPageSize`. Future provider keys go in user-secrets/env only.
+- Safety: plain-text titles only, http/https URL validation, no server-side image fetch (allowlisted URL stored only), no provider payloads/keys in logs.
+- Frontend: `apps/customer-web/src/modules/news` (search, category tabs + Saved, infinite scroll + Load more, new-posts pill, share/save, EN/ES toggle, Analyse-with-AI event -> trading-ai route).
+- Newsletter: out of scope (extension point noted in module README).
+
 ## API audiences
 
 The backend stays a single deployable service. Each module owns its domain
@@ -135,7 +148,7 @@ calendar, tradingview, market-analysis, academy, games, trading-calculator,
 optimus-prime, strategies-scanners
 ```
 
-`dashboard` and `calendar` are the real modules; the other 20 are scaffolds, each
+`dashboard`, `calendar` and `news` are real modules; the others are scaffolds, each
 with a frontend manifest/page/translation file and a backend ownership README
 under `backend/src/modules/<id>/`. The calendar exposes the public
 `ICalendarQuery` contract, and the dashboard consumes it through its own
@@ -246,6 +259,22 @@ middleware validates it and `AuthMiddleware` (in `shared/Security`) populates
 `ICurrentUser` from the claims. `401` responses outside the auth endpoints clear
 the stored session.
 
+The committed provider defaults are the real ones: `Calendar:Provider=MetaQuotes`
+and `News:Provider=Finnhub`. Without keys, the news feed and calendar are
+**empty by design**: Finnhub returns no items and logs one warning until
+`News:Finnhub:ApiKey` is set, and the calendar only shows events ingested by the
+MT5 bridge. To use the built-in sample data locally, select the mock providers in
+user-secrets (or environment variables):
+
+```powershell
+dotnet user-secrets --project backend set "Calendar:Provider" "Mock"
+dotnet user-secrets --project backend set "News:Provider" "Mock"
+```
+
+Set `News:Finnhub:ApiKey` and `Calendar:Ingest:ApiKey` the same way for the real
+feeds. `Development` and `Testing` are exempt from the startup guard, so `Mock`
+remains selectable there.
+
 `/api/dashboard/*` and `/api/modules` use the `CustomerOnly` policy, so a token
 with the admin role/audience is rejected with `403 Forbidden`. Admin routes live
 under `/api/admin/<module>/...` behind `AdminOnly`; both audiences are guarded at
@@ -283,16 +312,17 @@ language and IANA time zone) and responses never expose domain entities.
 
 The calendar has two providers selected by `Calendar:Provider`:
 
-- `Mock` (default) uses the in-memory deterministic feed. It is relative to
-  today, so the current and next week always contain AUD, CAD, CHF, CNY, EUR, GBP,
-  JPY, USD and GLOBAL events with mixed impacts, forecasts, previous readings and
-  some actuals. Status always reports `stale: false`.
-- `MetaQuotes` reads events persisted from the MT5 bridge. Revision handling is
+- `MetaQuotes` (default) reads events persisted from the MT5 bridge. Revision handling is
   idempotent per `(sourceEventId, sourceValueId)`; changed existing values publish
   `calendar.eventUpdated` on the shared event bus, and `/api/calendar/status`
   reports stale data when no accepted ingest is newer than
   `Calendar:StaleAfterMinutes` (default 180). The customer calendar shows a small
-  notice when the feed is stale.
+  notice when the feed is stale. An empty event table is a normal state: events
+  are empty, day counts are zero and status is stale until the bridge ingests.
+- `Mock` uses the in-memory deterministic feed. It is relative to
+  today, so the current and next week always contain AUD, CAD, CHF, CNY, EUR, GBP,
+  JPY, USD and GLOBAL events with mixed impacts, forecasts, previous readings and
+  some actuals. Status always reports `stale: false`.
 
 Values from MetaQuotes are stored as real numbers. The API formats them on read
 using the event's `digits`, multiplier (`K`/`M`/`B`/`T` display suffix) and unit
@@ -325,7 +355,45 @@ X-Calendar-Api-Key: <Calendar:Ingest:ApiKey>
   heartbeat keeps the status fresh.
 - `Calendar:Ingest:ApiKey` must be supplied by configuration or an environment
   variable such as `Calendar__Ingest__ApiKey`. The committed default is empty;
-  `appsettings.Development.json` contains a clearly marked development key.
+  use user-secrets or environment variables for the real value.
+
+## Production and Staging configuration
+
+Outside `Development` and `Testing`, the backend runs a startup guard
+(`backend/Startup/StartupConfigurationGuard.cs`) and refuses to start when:
+
+- any module provider setting is `Mock` or empty. This covers `Calendar:Provider`,
+  `News:Provider` and any other `<Module>:Provider` key.
+- a required setting is empty: `ConnectionStrings:DefaultConnection`,
+  `Calendar:Ingest:ApiKey`, `News:Finnhub:ApiKey`.
+- a known placeholder is still set: a connection string containing
+  `Password=password` or `YOUR_`, an empty `Jwt:Key` or one containing
+  `CHANGE_ME`, or `SeedAdmin:Password` left at the committed default.
+
+The error names every offending setting; setting values are never printed.
+`Development` and `Testing` are exempt from the guard, so `Mock` remains
+selectable there.
+
+A production (or staging) deployment must set exactly:
+
+| Setting | Required value |
+| ------- | -------------- |
+| `ASPNETCORE_ENVIRONMENT` (or `DOTNET_ENVIRONMENT`) | `Production` or `Staging` |
+| `ConnectionStrings:DefaultConnection` | PostgreSQL connection string |
+| `Calendar:Provider` | `MetaQuotes` (any non-`Mock` provider) |
+| `News:Provider` | `Finnhub` (any non-`Mock` provider) |
+| `Calendar:Ingest:ApiKey` | dedicated MT5 bridge credential |
+| `News:Finnhub:ApiKey` | Finnhub API key |
+| `Jwt:Key` | a real signing key, not a `CHANGE_ME` placeholder |
+| `SeedAdmin:Password` | a non-default value (validated by the guard) |
+
+The seed admin user is never created in `Production` (see
+`backend/Startup/SeedAdminPolicy.cs`); `Staging` and `Development` still seed when
+the configured email does not already exist.
+
+In environment variables the same keys use `__` as the separator, e.g.
+`ConnectionStrings__DefaultConnection`, `Calendar__Provider` and
+`News__Finnhub__ApiKey`.
 
 ## Tests
 
