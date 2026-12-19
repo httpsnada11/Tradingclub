@@ -40,6 +40,8 @@ export interface EconomicCalendarItem {
 export interface DashboardTicker {
   news: NewsHeadline[];
   calendar: EconomicCalendarItem[];
+  newsAvailable: boolean;
+  calendarAvailable: boolean;
 }
 
 export type FeedItemType = 'calendar' | 'notification';

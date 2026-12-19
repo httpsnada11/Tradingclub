@@ -11,6 +11,8 @@ export const dashboardTranslations: Translations = {
     'dashboard.ticker.errorTitle': 'Could not load the ticker',
     'dashboard.ticker.emptyTitle': 'No headlines yet',
     'dashboard.ticker.emptyMessage': 'News and calendar events will appear here.',
+    'dashboard.ticker.newsUnavailable': 'Headlines temporarily unavailable',
+    'dashboard.ticker.calendarUnavailable': 'Calendar temporarily unavailable',
 
     'dashboard.broker.pendingTitle': 'Account verification pending',
     'dashboard.broker.pendingMessage':
