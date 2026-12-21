@@ -35,7 +35,7 @@ export const APP_CONFIG: AppConfig = {
     allowedHosts: ['calc.tradequo.com'],
   },
   featureFlags: {
-    'Calculator:SupportsDarkTheme': false,
+    'Calculator:SupportsDarkTheme': true,
   },
 };
 

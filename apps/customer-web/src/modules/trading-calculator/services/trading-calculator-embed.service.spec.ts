@@ -58,9 +58,14 @@ describe('TradingCalculatorEmbedService', () => {
   });
 
   it('only sends dark when the feature flag is enabled', () => {
-    expect(serviceWith().buildUrl('tokyo-night', 'en')).toContain('theme=light');
+    expect(serviceWith({ supportsDarkTheme: false }).buildUrl('tokyo-night', 'en')).toContain(
+      'theme=light',
+    );
     expect(serviceWith({ supportsDarkTheme: true }).buildUrl('tokyo-night', 'en')).toContain(
       'theme=dark',
+    );
+    expect(serviceWith({ supportsDarkTheme: true }).buildUrl('tokyo-night-light', 'en')).toContain(
+      'theme=light',
     );
   });
 

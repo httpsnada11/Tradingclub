@@ -91,7 +91,7 @@ describe('TradingCalculatorPageComponent', () => {
     expect(iframe?.hasAttribute('postMessage')).toBeFalse();
   });
 
-  it('shows a fallback shortly after iframe load when the provider never becomes ready', async () => {
+  it('keeps the loaded iframe visible with no skeleton or fallback, even after 20s', async () => {
     await setup();
 
     expect(fixture.nativeElement.querySelector('.calculator-skeleton')).not.toBeNull();
@@ -101,22 +101,18 @@ describe('TradingCalculatorPageComponent', () => {
     frame()?.dispatchEvent(new Event('load'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.calculator-skeleton')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.calculator-card').getAttribute('aria-busy')).toBe('true');
-
-    jasmine.clock().tick(5_999);
-    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.calculator-skeleton')).toBeNull();
     expect(fixture.nativeElement.querySelector('.calculator-fallback')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calculator-card').getAttribute('aria-busy')).toBe('false');
+    expect(frame()?.classList.contains('calculator-frame--blocked')).toBeFalse();
 
-    jasmine.clock().tick(1);
+    jasmine.clock().tick(20_000);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.calculator-skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calculator-fallback')).toBeNull();
     expect(fixture.nativeElement.querySelector('.calculator-card').getAttribute('aria-busy')).toBe('false');
-    expect(fixture.nativeElement.querySelector('.calculator-fallback')?.textContent).toContain(
-      'The calculator could not load inside the app',
-    );
-    expect(frame()?.classList.contains('calculator-frame--blocked')).toBeTrue();
+    expect(frame()?.classList.contains('calculator-frame--blocked')).toBeFalse();
   });
 
   it('shows an announced fallback if the iframe never loads and Retry recreates the iframe', async () => {
@@ -136,6 +132,8 @@ describe('TradingCalculatorPageComponent', () => {
     expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain(
       'The calculator could not load inside the app',
     );
+    expect(fixture.nativeElement.querySelector('.calculator-skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calculator-card').getAttribute('aria-busy')).toBe('false');
 
     const retry: HTMLButtonElement = fixture.nativeElement.querySelector('.calculator-button--secondary');
     retry.click();
@@ -144,6 +142,7 @@ describe('TradingCalculatorPageComponent', () => {
     expect(frame()).not.toBe(originalFrame);
     expect(fixture.nativeElement.querySelector('.calculator-fallback')).toBeNull();
     expect(fixture.nativeElement.querySelector('.calculator-skeleton')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.calculator-card').getAttribute('aria-busy')).toBe('true');
     expect(frame()?.classList.contains('calculator-frame--blocked')).toBeFalse();
 
     jasmine.clock().tick(8_000);
