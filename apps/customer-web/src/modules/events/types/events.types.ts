@@ -1,6 +1,6 @@
 export type EventType = 'webinar' | 'live' | 'meetup';
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
-export type DeliveryMode = 'online' | 'in_person' | 'hybrid';
+export type DeliveryMode = 'online' | 'offline' | 'hybrid';
 export type RegistrationStatus = 'registered' | 'cancelled';
 export type AttendanceStatus = 'pending' | 'attended' | 'no_show';
 

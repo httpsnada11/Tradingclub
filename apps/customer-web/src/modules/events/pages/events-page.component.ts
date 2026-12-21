@@ -1,13 +1,17 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EventsFacade } from '../hooks/events.facade';
 import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types';
+import { sanitizeCustomerJoinUrl } from '../utils/event-join-url.util';
+import {
+  formatEventDateTime,
+  formatEventTimeRange,
+} from '../utils/event-timezone.util';
 
 @Component({
   selector: 'app-events-page',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [FormsModule],
   providers: [EventsFacade],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -45,7 +49,7 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
           <select [ngModel]="modeFilter()" (ngModelChange)="modeFilter.set($event)">
             <option value="">All Modes</option>
             <option value="online">Online</option>
-            <option value="in_person">In-Person</option>
+            <option value="offline">Offline</option>
             <option value="hybrid">Hybrid</option>
           </select>
           @if (searchQuery() || typeFilter() || modeFilter()) {
@@ -79,7 +83,7 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
                 </div>
                 <h3>{{ ev.title }}</h3>
                 <div class="meta">
-                  {{ ev.startsAtUtc | date: 'medium' }} ({{ ev.timezone }})
+                  {{ formatEventDateTime(ev.startsAtUtc, ev.timezone, 'medium') }}
                 </div>
               </button>
             }
@@ -108,11 +112,11 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
                 <div class="info-grid">
                   <div>
                     <span class="lbl">Starts</span>
-                    <strong>{{ detail.startsAtUtc | date: 'medium' }} ({{ detail.timezone }})</strong>
+                    <strong>{{ formatEventDateTime(detail.startsAtUtc, detail.timezone, 'medium') }}</strong>
                   </div>
                   <div>
                     <span class="lbl">Ends</span>
-                    <strong>{{ detail.endsAtUtc | date: 'medium' }}</strong>
+                    <strong>{{ formatEventDateTime(detail.endsAtUtc, detail.timezone, 'medium') }}</strong>
                   </div>
                   <div>
                     <span class="lbl">Seats</span>
@@ -145,7 +149,7 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
                         />
                         <div>
                           <strong>{{ s.title }}</strong>
-                          <div class="meta">{{ s.startsAtUtc | date: 'short' }} – {{ s.endsAtUtc | date: 'shortTime' }}</div>
+                          <div class="meta">{{ formatEventTimeRange(s.startsAtUtc, s.endsAtUtc, detail.timezone) }}</div>
                         </div>
                       </label>
                     }
@@ -171,7 +175,7 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
                         <a [href]="joinUrl" target="_blank" rel="noopener noreferrer" class="btn-primary join-link">
                           Join Session
                         </a>
-                      } @else if (detail.deliveryMode !== 'in_person') {
+                      } @else if (detail.deliveryMode !== 'offline') {
                         <span class="meta">Join link will be available before the session starts.</span>
                       }
                     </div>
@@ -290,6 +294,8 @@ import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types
 })
 export class EventsPageComponent implements OnInit {
   readonly facade = inject(EventsFacade);
+  readonly formatEventDateTime = formatEventDateTime;
+  readonly formatEventTimeRange = formatEventTimeRange;
 
   readonly selectedSlug = signal<string | null>(null);
   readonly showCancelModal = signal(false);
@@ -315,13 +321,24 @@ export class EventsPageComponent implements OnInit {
     this.modeFilter.set('');
   }
 
-  getJoinUrl(detail: { meetingUrl: string | null; sessions: { id: string; joinUrl: string | null }[]; myRegistration?: { eventSessionId: string | null } | null }): string | null {
-    const regSessionId = detail.myRegistration?.eventSessionId;
+  getJoinUrl(detail: {
+    status: string;
+    meetingUrl: string | null;
+    sessions: { id: string; joinUrl: string | null }[];
+    myRegistration?: { status: string; eventSessionId: string | null } | null;
+  }): string | null {
+    if (detail.status !== 'published' || detail.myRegistration?.status !== 'registered') {
+      return null;
+    }
+
+    const regSessionId = detail.myRegistration.eventSessionId;
     if (regSessionId) {
       const matched = detail.sessions.find((s) => s.id === regSessionId);
-      if (matched?.joinUrl) return matched.joinUrl;
+      const safeSessionUrl = sanitizeCustomerJoinUrl(matched?.joinUrl);
+      if (safeSessionUrl) return safeSessionUrl;
     }
-    return detail.meetingUrl || null;
+
+    return sanitizeCustomerJoinUrl(detail.meetingUrl);
   }
   selectedSessionId: string | null = null;
   recordingConsent = false;
