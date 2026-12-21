@@ -67,6 +67,27 @@ public interface ICalendarEventStore
 {
     Task<IReadOnlyList<CalendarStoredEvent>> GetAllAsync(CancellationToken cancellationToken);
 
+    async Task<IReadOnlyList<CalendarStoredEvent>> GetRangeAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        EconomicImpact? impact,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        var rows = await GetAllAsync(cancellationToken);
+        var normalizedCurrency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
+
+        return rows
+            .Where(row => row.StartsAtUtc >= fromUtc && row.StartsAtUtc <= toUtc)
+            .Where(row => impact is null || row.Impact == impact)
+            .Where(row => normalizedCurrency is null
+                || string.Equals(row.Currency, normalizedCurrency, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.StartsAtUtc)
+            .ThenBy(row => row.SourceEventId)
+            .ThenBy(row => row.SourceValueId)
+            .ToList();
+    }
+
     Task<CalendarUpsertResult> UpsertAsync(
         CalendarStoredEvent item,
         CancellationToken cancellationToken);

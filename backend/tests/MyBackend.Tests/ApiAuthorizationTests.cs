@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
@@ -8,11 +8,14 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using MyBackend.Data;
 using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
+using MyBackend.Modules.News;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
 using MyBackend.Shared.Security;
@@ -32,18 +35,24 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
         {
             ["Jwt:Issuer"] = "TradingClub",
             ["Jwt:Audience"] = "TradingClubWeb",
-            ["Jwt:Key"] = "TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM_123456"
+            ["Jwt:Key"] = "TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM_123456",
+            ["Calendar:Provider"] = CalendarOptions.MockProvider,
+            ["News:Provider"] = "Mock"
         };
         _config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(settings);
+        var dbName = "auth-tests-" + Guid.NewGuid();
+        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+        builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
         builder.Services.AddPlatformShared(_config);
-        builder.Services.AddCalendarModule();
+        builder.Services.AddCalendarModule(_config);
+        builder.Services.AddNewsModule(_config);
         builder.Services.AddDashboardModule();
         builder.Services.AddSingleton(new ModuleRegistry(
-            new[] { DashboardModule.Manifest, CalendarModule.Manifest }
+            new[] { DashboardModule.Manifest, CalendarModule.Manifest, NewsModule.Manifest }
                 .Concat(ScaffoldModuleCatalog.Manifests)));
 
         _app = builder.Build();

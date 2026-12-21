@@ -18,11 +18,13 @@ public sealed class CalendarIngestTests
 {
     private static readonly DateTimeOffset Now = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
+    private readonly string _dbName = Guid.NewGuid().ToString("N");
+
     [Fact]
     public async Task Ingest_is_idempotent_and_publishes_only_real_revisions()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var bus = new InProcessEventBus();
         var revisions = new List<CalendarEventUpdated>();
         using var subscription = bus.Subscribe<CalendarEventUpdated>((updated, _) =>
@@ -57,7 +59,7 @@ public sealed class CalendarIngestTests
     public async Task Invalid_items_are_rejected_without_persisting()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
         var result = await service.IngestAsync(
@@ -81,7 +83,7 @@ public sealed class CalendarIngestTests
     public async Task Reingest_updates_outcome_when_only_actual_outcome_changed()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
         var first = await service.IngestAsync([Input() with { Actual = 2.7m, ActualOutcome = "none" }], 10, CancellationToken.None);
@@ -98,7 +100,7 @@ public sealed class CalendarIngestTests
     public async Task None_impact_maps_to_low_and_missing_spanish_title_is_translated()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
         await service.IngestAsync(
@@ -125,7 +127,7 @@ public sealed class CalendarIngestTests
     public async Task Provider_maps_stored_rows_to_display_events()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         await store.UpsertAsync(
             new CalendarStoredEvent(
                 1001,
@@ -163,7 +165,7 @@ public sealed class CalendarIngestTests
     public async Task Ingest_normalizes_differing_utc_offsets_across_dst()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
         await service.IngestAsync(
@@ -191,7 +193,7 @@ public sealed class CalendarIngestTests
     public async Task Status_is_stale_without_a_receipt_or_past_the_threshold()
     {
         using var db = NewDbContext();
-        var store = new EfCalendarEventStore(db);
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var options = Options.Create(new CalendarOptions
         {
             Provider = CalendarOptions.MetaQuotesProvider,
@@ -227,7 +229,7 @@ public sealed class CalendarIngestTests
         using var db = NewDbContext();
         var options = Options.Create(new CalendarOptions { Provider = CalendarOptions.MockProvider });
         var status = await new CalendarStatusService(
-                new EfCalendarEventStore(db),
+                new EfCalendarEventStore(new TestDbContextFactory(_dbName)),
                 new FixedTimeProvider(Now.AddDays(10)),
                 options)
             .GetStatusAsync(CancellationToken.None);
@@ -283,10 +285,10 @@ public sealed class CalendarIngestTests
                 },
             }));
 
-    private static AppDbContext NewDbContext()
+    private AppDbContext NewDbContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .UseInMemoryDatabase(_dbName)
             .Options;
         return new AppDbContext(options);
     }
@@ -300,10 +302,11 @@ public sealed class CalendarIngestTests
             })
             .Build();
 
+        var dbName = Guid.NewGuid().ToString("N");
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseInMemoryDatabase(Guid.NewGuid().ToString("N")));
+        services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+        services.AddDbContextFactory<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
         services.AddSingleton(TimeProvider.System);
         services.AddCalendarModule(configuration);
         return services.BuildServiceProvider();

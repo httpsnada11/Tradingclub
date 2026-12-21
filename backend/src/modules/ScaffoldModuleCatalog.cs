@@ -15,7 +15,6 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("journal", "/journal", "module.journal.name", "module.journal.description", "journal", ModuleLayout.AppShell, 3),
         new ModuleManifest("trading-ai", "/trading-ai", "module.trading-ai.name", "module.trading-ai.description", "sparkles", ModuleLayout.AppShellImmersive, 4),
         new ModuleManifest("ai-agent", "/ai-agent", "module.ai-agent.name", "module.ai-agent.description", "bot", ModuleLayout.AppShell, 5),
-        new ModuleManifest("news", "/news", "module.news.name", "module.news.description", "news", ModuleLayout.AppShell, 6),
         new ModuleManifest("community", "/community", "module.community.name", "module.community.description", "users", ModuleLayout.AppShell, 7),
         new ModuleManifest("telegram-access", "/telegram-access", "module.telegram-access.name", "module.telegram-access.description", "send", ModuleLayout.AppShell, 8, Entitlement: "telegram-access"),
         new ModuleManifest("ib-desk", "/ib-desk", "module.ib-desk.name", "module.ib-desk.description", "briefcase", ModuleLayout.AppShell, 9, Permissions: new[] { "ib-desk.access" }),

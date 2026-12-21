@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "node scripts/check-utf8.mjs src ../../backend && ng test",
+    "check:utf8": "node scripts/check-utf8.mjs src ../../backend"
   },
   "prettier": {
     "printWidth": 100,
