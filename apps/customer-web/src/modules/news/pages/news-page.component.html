@@ -84,7 +84,7 @@
             <div class="news-card__source-row">
               <span class="news-card__source">{{ item.sourceName }}</span>
               <span class="news-card__handle">@{{ item.sourceHandle }}</span>
-              <span class="news-card__dot" aria-hidden="true">·</span>
+              <span class="news-card__dot" aria-hidden="true">&middot;</span>
               <time class="news-card__time" [attr.datetime]="item.publishedAtUtc" [title]="fullDate(item.publishedAtUtc)">
                 {{ relativeTime(item.publishedAtUtc) }}
               </time>
@@ -114,7 +114,12 @@
             <svg class="news-action__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"/></svg>
             <span>{{ i18n.t('news.action.viewOriginal') }}</span>
           </a>
-          <button type="button" class="news-action" (click)="f.share(item)" [attr.aria-label]="i18n.t('news.action.share')">
+          <button #shareBtn type="button" class="news-action news-action--share" (click)="onShare(item, shareBtn)"
+            [disabled]="!sharePayload(item)"
+            [attr.aria-label]="i18n.t('news.action.shareHeadline', { title: item.title })"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="shareMenu()?.item?.id === item.id ? 'true' : null"
+            [attr.aria-controls]="shareMenu()?.item?.id === item.id ? 'news-share-menu' : null">
             <svg class="news-action__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 16V3"/><path d="m8 7 4-4 4 4"/></svg>
             <span>{{ i18n.t('news.action.share') }}</span>
           </button>
@@ -136,6 +141,15 @@
     </button>
     <div #sentinel class="news-sentinel" aria-hidden="true"></div>
   </div>
+
+  <app-news-share-menu
+    [open]="!!shareMenu()"
+    [label]="i18n.t('news.share.menuLabel')"
+    [targets]="shareTargets()"
+    [resolveLabel]="i18n.t.bind(i18n)"
+    (action)="onShareMenuAction($event)"
+    (close)="closeShareMenu($event)">
+  </app-news-share-menu>
 
   <div class="news-toast" *ngIf="f.toast()" role="status" aria-live="polite">{{ f.toast() }}</div>
 

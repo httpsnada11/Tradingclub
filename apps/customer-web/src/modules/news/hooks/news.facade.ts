@@ -138,22 +138,9 @@ export class NewsFacade {
     }
   }
 
-  async share(item: NewsItemDto): Promise<void> {
-    const data = { title: item.title, url: item.url };
-    const nav: any = navigator as any;
-    if (nav.share) {
-      try { await nav.share(data); return; } catch { /* user cancelled or unsupported */ }
-    }
-    try {
-      await navigator.clipboard.writeText(item.url);
-      this.showToast(this.i18n.t('news.share.copied'));
-    } catch {
-      // fallback
-      const ta = document.createElement('textarea');
-      ta.value = item.url; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-      this.showToast(this.i18n.t('news.share.copied'));
-    }
+  showToast(msg: string): void {
+    this.toast.set(msg);
+    setTimeout(() => { if (this.toast() === msg) this.toast.set(null); }, 2000);
   }
 
   async loadNewPosts(): Promise<void> {
@@ -178,10 +165,5 @@ export class NewsFacade {
       const res = await firstValueFrom(this.api.getNewCount(this.latestSeen));
       this.newCount.set(res.count);
     } catch { /* ignore */ }
-  }
-
-  private showToast(msg: string): void {
-    this.toast.set(msg);
-    setTimeout(() => { if (this.toast() === msg) this.toast.set(null); }, 2000);
   }
 }

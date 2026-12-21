@@ -7,6 +7,7 @@ import { EventBus } from '../../../shared/events/event-bus';
 import { newsTranslations } from '../i18n/news.translations';
 import { ModuleRegistry } from '../../registry/module-registry';
 import { NewsFacade } from '../hooks/news.facade';
+import { ShareService } from '../services/share.service';
 import { NewsPageComponent } from './news-page.component';
 
 class FakeFacade {
@@ -33,6 +34,8 @@ class FakeFacade {
   clearSearch = jasmine.createSpy('clearSearch');
   loadNewPosts = jasmine.createSpy('loadNewPosts');
   setLang = jasmine.createSpy('setLang');
+  toggleSave = jasmine.createSpy('toggleSave');
+  showToast = jasmine.createSpy('showToast');
 }
 
 const feedItem: any = {
@@ -40,10 +43,10 @@ const feedItem: any = {
   sourceName: 'Reuters',
   sourceHandle: 'reuters',
   sourceAvatarUrl: 'https://example.invalid/avatar.png',
-  title: 'Headline',
-  titleEn: 'Headline',
+  title: 'Headline A&B? # "quote" \uD83D\uDE00',
+  titleEn: 'Headline A&B? # "quote" \uD83D\uDE00',
   summary: 'A concise summary shown beneath the headline.',
-  url: 'https://example.com/1',
+  url: 'https://example.com/1?utm_source=x&id=2#frag',
   imageUrl: null,
   publishedAtUtc: '2026-12-17T10:00:00.000Z',
   category: 'markets',
@@ -57,6 +60,9 @@ describe('NewsPageComponent', () => {
   let facade: FakeFacade;
   let bus: EventBus;
   let router: jasmine.SpyObj<Router>;
+  const originalShare = (navigator as any).share;
+  const originalCanShare = (navigator as any).canShare;
+  const originalClipboard = (navigator as any).clipboard;
 
   beforeEach(async () => {
     facade = new FakeFacade();
@@ -68,6 +74,7 @@ describe('NewsPageComponent', () => {
       providers: [
         I18nService,
         EventBus,
+        ShareService,
         { provide: ModuleRegistry, useValue: { routeFor: (id: string) => id === 'trading-ai' ? '/trading-ai' : null } },
         { provide: Router, useValue: router },
         provideHttpClient(),
@@ -86,6 +93,12 @@ describe('NewsPageComponent', () => {
     (component as any).f = facade;
     bus = TestBed.inject(EventBus);
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    (navigator as any).share = originalShare;
+    (navigator as any).canShare = originalCanShare;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
   });
 
   it('formats relative time in English', () => {
@@ -219,14 +232,156 @@ describe('NewsPageComponent', () => {
 
   it('keeps share and view-original actions as the same action button type without pressed-state styling hooks', () => {
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.news-action');
-    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('button.news-action:not(.news-action--save)');
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
     const saveBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--save');
 
     expect(link.className).toBe('news-action');
-    expect(shareBtn.className).toBe('news-action');
+    expect(shareBtn.className).toContain('news-action');
     expect(saveBtn.className).toContain('news-action');
     expect(shareBtn.getAttribute('aria-pressed')).toBeNull();
     expect(link.getAttribute('aria-pressed')).toBeNull();
+  });
+
+  it('calls native share with cleaned title/url and no text', async () => {
+    const share = jasmine.createSpy('share').and.resolveTo(undefined);
+    const canShare = jasmine.createSpy('canShare').and.returnValue(true);
+    (navigator as any).share = share;
+    (navigator as any).canShare = canShare;
+
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+    shareBtn.click();
+    await fixture.whenStable();
+
+    expect(share).toHaveBeenCalledWith({ title: feedItem.title, url: 'https://example.com/1?id=2' });
+    expect(share.calls.mostRecent().args[0].text).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.share-menu__panel')).toBeNull();
+  });
+
+  it('opens fallback when canShare is false and closes on outside click', async () => {
+    (navigator as any).share = jasmine.createSpy('share');
+    (navigator as any).canShare = jasmine.createSpy('canShare').and.returnValue(false);
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(shareBtn.getAttribute('aria-expanded')).toBe('true');
+    const panel: HTMLElement = fixture.nativeElement.querySelector('.share-menu__panel');
+    expect(panel.getAttribute('role')).toBe('menu');
+    const items = fixture.nativeElement.querySelectorAll('[role="menuitem"]');
+    expect(items.length).toBe(7);
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.share-menu__panel')).toBeNull();
+  });
+
+  it('is silent on AbortError and opens fallback on other share errors', async () => {
+    const share = jasmine.createSpy('share').and.rejectWith(new DOMException('cancel', 'AbortError'));
+    (navigator as any).share = share;
+    (navigator as any).canShare = jasmine.createSpy('canShare').and.returnValue(true);
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.share-menu__panel')).toBeNull();
+    expect(facade.showToast).not.toHaveBeenCalled();
+
+    share.and.rejectWith(new Error('boom'));
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.share-menu__panel')).not.toBeNull();
+  });
+
+  it('copies link from fallback and shows toast', async () => {
+    (navigator as any).share = undefined;
+    const writeText = jasmine.createSpy('writeText').and.resolveTo(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const copyBtn: HTMLButtonElement = fixture.nativeElement.querySelector('[data-share-menu-item]');
+    copyBtn.click();
+    await fixture.whenStable();
+
+    expect(writeText).toHaveBeenCalledWith('https://example.com/1?id=2');
+    expect(facade.showToast).toHaveBeenCalledWith('Link copied');
+  });
+
+  it('shows error toast when copy fails', async () => {
+    (navigator as any).share = undefined;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: jasmine.createSpy().and.rejectWith(new Error('no')) } });
+    spyOn(document, 'execCommand').and.returnValue(false);
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const copyBtn: HTMLButtonElement = fixture.nativeElement.querySelector('[data-share-menu-item]');
+    copyBtn.click();
+    await fixture.whenStable();
+
+    expect(facade.showToast).toHaveBeenCalledWith('Could not copy link');
+  });
+
+  it('disables share button for invalid URL', () => {
+    (facade.visibleItems as jasmine.Spy).and.returnValue([{ ...feedItem, url: 'javascript:alert(1)' }]);
+    (facade.items as jasmine.Spy).and.returnValue([{ ...feedItem, url: 'javascript:alert(1)' }]);
+    const localFixture = TestBed.createComponent(NewsPageComponent);
+    (localFixture.componentInstance as any).f = facade;
+    localFixture.detectChanges();
+
+    const shareBtn: HTMLButtonElement = localFixture.nativeElement.querySelector('.news-action--share');
+    expect(shareBtn.disabled).toBe(true);
+  });
+
+  it('supports keyboard navigation and focus return in fallback menu', async () => {
+    (navigator as any).share = undefined;
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+
+    const items = Array.from(fixture.nativeElement.querySelectorAll('[data-share-menu-item]')) as HTMLButtonElement[];
+    items[0].focus();
+    expect(document.activeElement).toBe(items[0]);
+
+    items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(items[1]);
+
+    items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(items[items.length - 1]);
+
+    items[items.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.share-menu__panel')).toBeNull();
+  });
+
+  it('opens fallback target URLs with noopener and noreferrer', async () => {
+    (navigator as any).share = undefined;
+    const openSpy = spyOn(window, 'open');
+    const shareBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.news-action--share');
+    shareBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const menuItems = Array.from(fixture.nativeElement.querySelectorAll('[data-share-menu-item]')) as HTMLButtonElement[];
+    menuItems[1].click();
+
+    expect(openSpy).toHaveBeenCalled();
+    const args = openSpy.calls.mostRecent().args;
+    expect(args[1]).toBe('_blank');
+    expect(args[2]).toBe('noopener,noreferrer');
+    expect(String(args[0])).toContain('https://wa.me/?text=');
   });
 
   it('publishes analyse event and navigates to trading-ai', () => {

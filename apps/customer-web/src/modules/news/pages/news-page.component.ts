@@ -1,16 +1,18 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { I18nService } from '../../../shared/i18n/i18n.service';
 import { EventBus } from '../../../shared/events/event-bus';
 import { ModuleRegistry } from '../../registry/module-registry';
 import { NewsFacade } from '../hooks/news.facade';
+import { ShareMenuTarget, SharePayload, ShareService } from '../services/share.service';
+import { NewsShareMenuComponent } from '../components/share-menu/share-menu.component';
 import { NewsItemDto } from '../types/news.types';
 
 @Component({
   selector: 'app-news-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, NewsShareMenuComponent],
   providers: [NewsFacade],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './news-page.component.html',
@@ -19,12 +21,20 @@ import { NewsItemDto } from '../types/news.types';
 export class NewsPageComponent implements OnInit, OnDestroy {
   protected readonly f = inject(NewsFacade);
   protected readonly i18n = inject(I18nService);
+  protected readonly shareService = inject(ShareService);
   private readonly bus = inject(EventBus);
   private readonly registry = inject(ModuleRegistry);
   private readonly router = inject(Router);
 
   protected readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+  protected readonly shareMenuCmp = viewChild(NewsShareMenuComponent);
   private observer?: IntersectionObserver;
+
+  protected readonly shareMenu = signal<{ item: NewsItemDto; payload: SharePayload; trigger: HTMLButtonElement } | null>(null);
+  protected readonly shareTargets = computed<ShareMenuTarget[]>(() => {
+    const menu = this.shareMenu();
+    return menu ? this.shareService.menuTargets(menu.payload) : [];
+  });
 
   protected readonly tabs = computed(() => {
     const cats = this.f.categories();
@@ -92,6 +102,41 @@ export class NewsPageComponent implements OnInit, OnDestroy {
   }
 
   protected trackById(_: number, item: NewsItemDto): string { return item.id; }
+
+  protected sharePayload(item: NewsItemDto): SharePayload | null {
+    return this.shareService.buildPayload(item.title, item.url);
+  }
+
+  protected async onShare(item: NewsItemDto, trigger: HTMLButtonElement): Promise<void> {
+    const payload = this.sharePayload(item);
+    if (!payload) return;
+    const outcome = await this.shareService.share(payload);
+    if (outcome.kind === 'fallback') {
+      this.shareMenu.set({ item, payload, trigger });
+      setTimeout(() => this.shareMenuCmp()?.focusFirst(), 0);
+    }
+  }
+
+  protected closeShareMenu(restoreFocus = true): void {
+    const menu = this.shareMenu();
+    this.shareMenu.set(null);
+    if (restoreFocus) menu?.trigger.focus();
+  }
+
+  protected async onShareMenuAction(target: ShareMenuTarget): Promise<void> {
+    const menu = this.shareMenu();
+    if (!menu) return;
+    if (target.id === 'copy') {
+      const outcome = await this.shareService.copyLink(menu.payload.url);
+      this.f.showToast(this.i18n.t(outcome.kind === 'copied' ? 'news.share.copied' : 'news.share.copyFailed'));
+      this.closeShareMenu();
+      return;
+    }
+    if (target.href) {
+      this.shareService.openTarget(target.href);
+      this.closeShareMenu();
+    }
+  }
 
   protected onImgError(ev: Event): void {
     const img = ev.target as HTMLImageElement;
