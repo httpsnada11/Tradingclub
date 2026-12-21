@@ -10,7 +10,7 @@ public sealed class ZoomOptions
 
     public string ClientSecret { get; set; } = string.Empty;
 
-    public string TokenUrl { get; set; } = "https://oauth.zoom.us/v2/token";
+    public string TokenUrl { get; set; } = "https://zoom.us/oauth/token";
 
     public string ApiBaseUrl { get; set; } = "https://api.zoom.us/v2";
 

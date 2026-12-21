@@ -61,31 +61,47 @@ public sealed class ZoomTokenProvider : IZoomTokenProvider
                     ["account_id"] = _options.AccountId,
                 });
 
-            using var response = await client.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new ZoomTokenException($"Zoom OAuth token request failed with status {(int)response.StatusCode}.");
-            }
-
-            TokenResponse? payload;
+            HttpResponseMessage response;
             try
             {
-                payload = await response.Content.ReadFromJsonAsync<TokenResponse>(
-                    cancellationToken: cancellationToken);
+                response = await client.SendAsync(request, cancellationToken);
             }
-            catch (JsonException)
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new ZoomTokenException("Zoom OAuth token response was invalid.");
+                throw new ZoomTokenException("Zoom OAuth token request timed out.");
+            }
+            catch (HttpRequestException)
+            {
+                throw new ZoomTokenException("Zoom OAuth token request failed.");
             }
 
-            if (payload is null || string.IsNullOrWhiteSpace(payload.AccessToken) || payload.ExpiresIn <= 0)
+            using (response)
             {
-                throw new ZoomTokenException("Zoom OAuth token response was invalid.");
-            }
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new ZoomTokenException($"Zoom OAuth token request failed with status {(int)response.StatusCode}.");
+                }
 
-            _accessToken = payload.AccessToken;
-            _expiresAtUtc = _timeProvider.GetUtcNow().AddSeconds(payload.ExpiresIn);
-            return _accessToken;
+                TokenResponse? payload;
+                try
+                {
+                    payload = await response.Content.ReadFromJsonAsync<TokenResponse>(
+                        cancellationToken: cancellationToken);
+                }
+                catch (JsonException)
+                {
+                    throw new ZoomTokenException("Zoom OAuth token response was invalid.");
+                }
+
+                if (payload is null || string.IsNullOrWhiteSpace(payload.AccessToken) || payload.ExpiresIn <= 0)
+                {
+                    throw new ZoomTokenException("Zoom OAuth token response was invalid.");
+                }
+
+                _accessToken = payload.AccessToken;
+                _expiresAtUtc = _timeProvider.GetUtcNow().AddSeconds(payload.ExpiresIn);
+                return _accessToken;
+            }
         }
         finally
         {
