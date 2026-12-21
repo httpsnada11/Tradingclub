@@ -148,14 +148,16 @@ calendar, tradingview, market-analysis, academy, games, trading-calculator,
 optimus-prime, strategies-scanners
 ```
 
-`dashboard`, `calendar` and `news` are real modules; the others are scaffolds, each
-with a frontend manifest/page/translation file and a backend ownership README
-under `backend/src/modules/<id>/`. The calendar exposes the public
-`ICalendarQuery` contract, and the dashboard consumes it through its own
-`ICalendarTickerProvider` port. `trading-ai`, `quant`, `tradingview` and `games` use
-the immersive layout. The old standalone `broker` nav item is gone; broker status
-remains inside the dashboard. The unregistered `broker` frontend folder is
-disabled and excluded from routes and the Apps menu.
+`dashboard`, `calendar`, `news` and `trading-calculator` are real modules; the
+others are scaffolds, each with a frontend manifest/page/translation file and a
+backend ownership README under `backend/src/modules/<id>/`. The calculator is
+embed-only: the customer web app embeds TradeQuo and the backend exposes no
+calculator endpoints. The calendar exposes the public `ICalendarQuery` contract,
+and the dashboard consumes it through its own `ICalendarTickerProvider` port.
+`trading-ai`, `quant`, `tradingview` and `games` use the immersive layout. The old
+standalone `broker` nav item is gone; broker status remains inside the dashboard.
+The unregistered `broker` frontend folder is disabled and excluded from routes and
+the Apps menu.
 
 ## Module manifest
 

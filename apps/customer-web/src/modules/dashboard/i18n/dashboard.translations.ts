@@ -26,6 +26,22 @@ export const dashboardTranslations: Translations = {
     'dashboard.hero.emptyTitle': 'No summary yet',
     'dashboard.hero.emptyMessage': 'Complete your profile to see your welcome summary.',
 
+    'marketClock.title': 'Market clock',
+    'marketClock.note': 'Typical forex session hours. Local holidays are not reflected.',
+    'marketClock.next': 'Next',
+    'marketClock.city.sydney': 'Sydney',
+    'marketClock.city.tokyo': 'Tokyo',
+    'marketClock.city.london': 'London',
+    'marketClock.city.newYork': 'New York',
+    'marketClock.closesIn': 'Closes in {time}',
+    'marketClock.opensIn': 'Opens in {time}',
+    'marketClock.opensMonday': 'Opens Monday in {time}',
+    'marketClock.durationLong': '{hours} hours {minutes} minutes',
+    'marketClock.aria.open': '{city}, {time}, open, closes in {duration}',
+    'marketClock.aria.closed': '{city}, {time}, closed, opens in {duration}',
+    'marketClock.aria.weekend':
+      '{city}, {time}, closed for the weekend, opens Monday in {duration}',
+
     'dashboard.feed.title': "What's new",
     'dashboard.feed.tag.calendar': 'Calendar',
     'dashboard.feed.tag.notification': 'Notification',
@@ -81,6 +97,23 @@ export const dashboardTranslations: Translations = {
     'dashboard.hero.errorTitle': 'No se pudo cargar el saludo',
     'dashboard.hero.emptyTitle': 'Aún no hay resumen',
     'dashboard.hero.emptyMessage': 'Completa tu perfil para ver tu resumen.',
+
+    'marketClock.title': 'Reloj de mercado',
+    'marketClock.note':
+      'Horarios típicos de sesiones forex. No se reflejan los feriados locales.',
+    'marketClock.next': 'Próxima',
+    'marketClock.city.sydney': 'Sídney',
+    'marketClock.city.tokyo': 'Tokio',
+    'marketClock.city.london': 'Londres',
+    'marketClock.city.newYork': 'Nueva York',
+    'marketClock.closesIn': 'Cierra en {time}',
+    'marketClock.opensIn': 'Abre en {time}',
+    'marketClock.opensMonday': 'Abre el lunes en {time}',
+    'marketClock.durationLong': '{hours} h {minutes} min',
+    'marketClock.aria.open': '{city}, {time}, abierta, cierra en {duration}',
+    'marketClock.aria.closed': '{city}, {time}, cerrada, abre en {duration}',
+    'marketClock.aria.weekend':
+      '{city}, {time}, cerrada por el fin de semana, abre el lunes en {duration}',
 
     'dashboard.feed.title': 'Novedades',
     'dashboard.feed.tag.calendar': 'Calendario',
