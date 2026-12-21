@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AdminEventDetailDto,
   AdminEventSessionDto,
+  AdminEventZoomMeetingDto,
   AdminRegistrationDto,
   AttendanceStatus,
   PagedAdminEventsResponse,
@@ -70,6 +71,22 @@ export class AdminEventsApiService {
     );
   }
 
+  createZoomMeeting(eventId: string, sessionId: string): Observable<AdminEventZoomMeetingDto> {
+    return this.http.post<AdminEventZoomMeetingDto>(this.sessionZoomUrl(eventId, sessionId), {});
+  }
+
+  getZoomMeeting(eventId: string, sessionId: string): Observable<AdminEventZoomMeetingDto> {
+    return this.http.get<AdminEventZoomMeetingDto>(this.sessionZoomUrl(eventId, sessionId));
+  }
+
+  updateZoomMeeting(eventId: string, sessionId: string): Observable<AdminEventZoomMeetingDto> {
+    return this.http.put<AdminEventZoomMeetingDto>(this.sessionZoomUrl(eventId, sessionId), {});
+  }
+
+  deleteZoomMeeting(eventId: string, sessionId: string): Observable<void> {
+    return this.http.delete<void>(this.sessionZoomUrl(eventId, sessionId));
+  }
+
   getRegistrations(
     eventId: string,
     page = 1,
@@ -91,5 +108,9 @@ export class AdminEventsApiService {
       `${this.baseUrl}/${encodeURIComponent(eventId)}/registrations/${encodeURIComponent(registrationId)}/attendance`,
       { attendanceStatus }
     );
+  }
+
+  private sessionZoomUrl(eventId: string, sessionId: string): string {
+    return `${this.baseUrl}/${encodeURIComponent(eventId)}/sessions/${encodeURIComponent(sessionId)}/zoom`;
   }
 }

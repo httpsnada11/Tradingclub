@@ -1,8 +1,24 @@
 export type EventType = 'webinar' | 'live' | 'meetup';
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
-export type DeliveryMode = 'online' | 'in_person' | 'hybrid';
+export type DeliveryMode = 'online' | 'offline' | 'hybrid';
 export type RegistrationStatus = 'registered' | 'cancelled';
 export type AttendanceStatus = 'pending' | 'attended' | 'no_show';
+export type ZoomSyncStatus = 'not_synced' | 'syncing' | 'synced' | 'failed' | 'not_found';
+
+export interface AdminEventZoomMeetingDto {
+  eventId: string;
+  sessionId: string;
+  hasLocalLink: boolean;
+  zoomMeetingId: string | null;
+  syncStatus: ZoomSyncStatus;
+  lastSyncedAtUtc: string | null;
+  lastSyncErrorCode: string | null;
+  topic: string | null;
+  startTime: string | null;
+  duration: number | null;
+  timezone: string | null;
+  zoomStatus: string | null;
+}
 
 export interface AdminEventSessionDto {
   id: string;

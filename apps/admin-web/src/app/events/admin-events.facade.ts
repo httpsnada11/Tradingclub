@@ -4,12 +4,18 @@ import { AdminEventsApiService } from './admin-events-api.service';
 import {
   AdminEventDetailDto,
   AdminEventListItemDto,
+  AdminEventZoomMeetingDto,
   AdminRegistrationDto,
   AsyncState,
   AttendanceStatus,
   UpsertEventRequest,
   UpsertSessionRequest,
 } from './events.types';
+
+export interface MutationCallbacks {
+  onSuccess?: () => void;
+  onError?: (error: string) => void;
+}
 
 @Injectable()
 export class AdminEventsFacade {
@@ -36,6 +42,9 @@ export class AdminEventsFacade {
   readonly mutationLoading = signal(false);
   readonly mutationError = signal<string | null>(null);
   readonly mutationSuccess = signal<string | null>(null);
+
+  readonly zoomStates = signal<Record<string, AsyncState<AdminEventZoomMeetingDto | null>>>({});
+  readonly zoomMutationLoading = signal<Record<string, boolean>>({});
 
   readonly events = computed(() => this.listState().data);
   readonly selectedEvent = computed(() => this.detailState().data);
@@ -134,8 +143,8 @@ export class AdminEventsFacade {
     this.runEventAction(id, () => this.api.publishEvent(id), 'Event published.');
   }
 
-  cancelEvent(id: string): void {
-    this.runEventAction(id, () => this.api.cancelEvent(id), 'Event cancelled.');
+  cancelEvent(id: string, callbacks?: MutationCallbacks): void {
+    this.runEventAction(id, () => this.api.cancelEvent(id), 'Event cancelled.', callbacks);
   }
 
   completeEvent(id: string): void {
@@ -145,9 +154,11 @@ export class AdminEventsFacade {
   createSession(eventId: string, body: UpsertSessionRequest): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
+    this.mutationSuccess.set(null);
     this.api.createSession(eventId, body).subscribe({
       next: () => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set('Session added.');
         this.loadEvent(eventId);
       },
       error: (err) => {
@@ -160,9 +171,11 @@ export class AdminEventsFacade {
   updateSession(eventId: string, sessionId: string, body: UpsertSessionRequest): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
+    this.mutationSuccess.set(null);
     this.api.updateSession(eventId, sessionId, body).subscribe({
       next: () => {
         this.mutationLoading.set(false);
+        this.mutationSuccess.set('Session updated.');
         this.loadEvent(eventId);
       },
       error: (err) => {
@@ -172,17 +185,20 @@ export class AdminEventsFacade {
     });
   }
 
-  deleteSession(eventId: string, sessionId: string): void {
+  deleteSession(eventId: string, sessionId: string, callbacks?: MutationCallbacks): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
     this.api.deleteSession(eventId, sessionId).subscribe({
       next: () => {
         this.mutationLoading.set(false);
         this.loadEvent(eventId);
+        callbacks?.onSuccess?.();
       },
       error: (err) => {
+        const msg = this.extractError(err, 'Failed to delete session.');
         this.mutationLoading.set(false);
-        this.mutationError.set(this.extractError(err, 'Failed to delete session.'));
+        this.mutationError.set(msg);
+        callbacks?.onError?.(msg);
       },
     });
   }
@@ -206,7 +222,8 @@ export class AdminEventsFacade {
   private runEventAction(
     id: string,
     call: () => ReturnType<AdminEventsApiService['publishEvent']>,
-    successMsg = 'Action completed.'
+    successMsg = 'Action completed.',
+    callbacks?: MutationCallbacks
   ): void {
     this.mutationLoading.set(true);
     this.mutationError.set(null);
@@ -218,10 +235,13 @@ export class AdminEventsFacade {
         this.detailState.set({ status: 'ready', data: ev, error: null });
         this.loadEvents();
         this.loadRegistrations(id);
+        callbacks?.onSuccess?.();
       },
       error: (err) => {
+        const msg = this.extractError(err, 'Event action failed.');
         this.mutationLoading.set(false);
-        this.mutationError.set(this.extractError(err, 'Event action failed.'));
+        this.mutationError.set(msg);
+        callbacks?.onError?.(msg);
       },
     });
   }
@@ -236,5 +256,115 @@ export class AdminEventsFacade {
       return err.error?.detail || err.error?.error || err.message || fallback;
     }
     return fallback;
+  }
+
+  loadZoomMeeting(eventId: string, sessionId: string): void {
+    const current = this.zoomStates()[sessionId];
+    if (current?.status === 'loading') return;
+
+    this.setZoomState(sessionId, { status: 'loading', data: current?.data ?? null, error: null });
+    this.api.getZoomMeeting(eventId, sessionId).subscribe({
+      next: (zoom) => this.setZoomState(sessionId, { status: 'ready', data: zoom, error: null }),
+      error: (err) => {
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.setZoomState(sessionId, { status: 'empty', data: null, error: null });
+          return;
+        }
+        this.setZoomState(sessionId, {
+          status: 'error',
+          data: current?.data ?? null,
+          error: this.extractError(err, 'Failed to load Zoom meeting details.'),
+        });
+      },
+    });
+  }
+
+  createZoomMeeting(eventId: string, sessionId: string, callbacks?: MutationCallbacks): void {
+    if (this.zoomMutationLoading()[sessionId]) return;
+    this.setZoomMutationLoading(sessionId, true);
+    this.mutationError.set(null);
+    this.mutationSuccess.set(null);
+
+    this.api.createZoomMeeting(eventId, sessionId).subscribe({
+      next: (zoom) => {
+        this.setZoomMutationLoading(sessionId, false);
+        this.setZoomState(sessionId, { status: 'ready', data: zoom, error: null });
+        this.mutationSuccess.set('Zoom meeting created.');
+        callbacks?.onSuccess?.();
+      },
+      error: (err) => {
+        const msg = this.extractError(err, 'Failed to create Zoom meeting.');
+        this.setZoomMutationLoading(sessionId, false);
+        this.mutationError.set(msg);
+        this.setZoomState(sessionId, {
+          status: 'error',
+          data: this.zoomStates()[sessionId]?.data ?? null,
+          error: msg,
+        });
+        callbacks?.onError?.(msg);
+      },
+    });
+  }
+
+  updateZoomMeeting(eventId: string, sessionId: string, callbacks?: MutationCallbacks): void {
+    if (this.zoomMutationLoading()[sessionId]) return;
+    this.setZoomMutationLoading(sessionId, true);
+    this.mutationError.set(null);
+    this.mutationSuccess.set(null);
+
+    this.api.updateZoomMeeting(eventId, sessionId).subscribe({
+      next: (zoom) => {
+        this.setZoomMutationLoading(sessionId, false);
+        this.setZoomState(sessionId, { status: 'ready', data: zoom, error: null });
+        this.mutationSuccess.set('Zoom meeting updated.');
+        callbacks?.onSuccess?.();
+      },
+      error: (err) => {
+        const msg = this.extractError(err, 'Failed to update Zoom meeting.');
+        this.setZoomMutationLoading(sessionId, false);
+        this.mutationError.set(msg);
+        this.setZoomState(sessionId, {
+          status: 'error',
+          data: this.zoomStates()[sessionId]?.data ?? null,
+          error: msg,
+        });
+        callbacks?.onError?.(msg);
+      },
+    });
+  }
+
+  deleteZoomMeeting(eventId: string, sessionId: string, callbacks?: MutationCallbacks): void {
+    if (this.zoomMutationLoading()[sessionId]) return;
+    this.setZoomMutationLoading(sessionId, true);
+    this.mutationError.set(null);
+    this.mutationSuccess.set(null);
+
+    this.api.deleteZoomMeeting(eventId, sessionId).subscribe({
+      next: () => {
+        this.setZoomMutationLoading(sessionId, false);
+        this.setZoomState(sessionId, { status: 'empty', data: null, error: null });
+        this.mutationSuccess.set('Zoom meeting deleted.');
+        callbacks?.onSuccess?.();
+      },
+      error: (err) => {
+        const msg = this.extractError(err, 'Failed to delete Zoom meeting.');
+        this.setZoomMutationLoading(sessionId, false);
+        this.mutationError.set(msg);
+        this.setZoomState(sessionId, {
+          status: 'error',
+          data: this.zoomStates()[sessionId]?.data ?? null,
+          error: msg,
+        });
+        callbacks?.onError?.(msg);
+      },
+    });
+  }
+
+  private setZoomState(sessionId: string, state: AsyncState<AdminEventZoomMeetingDto | null>): void {
+    this.zoomStates.update((prev) => ({ ...prev, [sessionId]: state }));
+  }
+
+  private setZoomMutationLoading(sessionId: string, loading: boolean): void {
+    this.zoomMutationLoading.update((prev) => ({ ...prev, [sessionId]: loading }));
   }
 }
