@@ -5,6 +5,7 @@ import { StateMessageComponent } from '../../../shared/ui/state-message/state-me
 import { BrokerBannerComponent } from '../components/broker-banner/broker-banner.component';
 import { FeatureCardsComponent } from '../components/feature-cards/feature-cards.component';
 import { HeroCardComponent } from '../components/hero-card/hero-card.component';
+import { MarketClockComponent } from '../components/market-clock/market-clock.component';
 import { TickerStripComponent } from '../components/ticker-strip/ticker-strip.component';
 import { UpcomingEventsComponent } from '../components/upcoming-events/upcoming-events.component';
 import { WhatsNewPanelComponent } from '../components/whats-new-panel/whats-new-panel.component';
@@ -17,6 +18,7 @@ import { DashboardFacade } from '../hooks/dashboard.facade';
     TickerStripComponent,
     BrokerBannerComponent,
     HeroCardComponent,
+    MarketClockComponent,
     WhatsNewPanelComponent,
     UpcomingEventsComponent,
     FeatureCardsComponent,
