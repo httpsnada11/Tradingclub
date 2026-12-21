@@ -102,10 +102,16 @@ public static class EventValidation
 
         if (request.StartsAtUtc.HasValue && request.EndsAtUtc.HasValue)
         {
+            var rangeErrors = new List<string>();
             if (request.EndsAtUtc <= request.StartsAtUtc)
-                errors["range"] = ["endsAtUtc must be after startsAtUtc."];
-            if (request.StartsAtUtc < eventStartsAtUtc || request.EndsAtUtc > eventEndsAtUtc)
-                errors["range"] = ["session must be within the event time window."];
+                rangeErrors.Add("endsAtUtc must be after startsAtUtc.");
+            if (request.StartsAtUtc < eventStartsAtUtc
+                || request.StartsAtUtc > eventEndsAtUtc
+                || request.EndsAtUtc < eventStartsAtUtc
+                || request.EndsAtUtc > eventEndsAtUtc)
+                rangeErrors.Add("session must be within the event time window.");
+            if (rangeErrors.Count > 0)
+                errors["range"] = rangeErrors.ToArray();
         }
 
         if (request.SortOrder is < 0)
@@ -127,6 +133,120 @@ public static class EventValidation
         var errors = new Dictionary<string, string[]>();
         if (!TryParseAttendanceStatus(request.AttendanceStatus, out var status) || status is null)
             errors["attendanceStatus"] = ["attendanceStatus must be one of: pending, attended, no_show."];
+        return errors;
+    }
+
+    public sealed record EventSessionWindow(
+        Guid SessionId,
+        string Title,
+        DateTime StartsAtUtc,
+        DateTime EndsAtUtc);
+
+    public static Dictionary<string, string[]> ValidateSessionsWithinEventWindow(
+        DateTime eventStartsAtUtc,
+        DateTime eventEndsAtUtc,
+        IReadOnlyList<EventSessionWindow> sessions)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var issues = new List<string>();
+
+        foreach (var session in sessions)
+        {
+            var label = string.IsNullOrWhiteSpace(session.Title)
+                ? session.SessionId.ToString()
+                : $"{session.Title.Trim()} ({session.SessionId})";
+
+            if (session.EndsAtUtc <= session.StartsAtUtc)
+                issues.Add($"Session '{label}' must end after it starts.");
+
+            if (session.StartsAtUtc < eventStartsAtUtc
+                || session.StartsAtUtc > eventEndsAtUtc
+                || session.EndsAtUtc < eventStartsAtUtc
+                || session.EndsAtUtc > eventEndsAtUtc)
+                issues.Add($"Session '{label}' falls outside the event time window.");
+        }
+
+        if (issues.Count > 0)
+            errors["sessions"] = issues.ToArray();
+
+        return errors;
+    }
+
+    public static void MergeErrors(
+        Dictionary<string, string[]> target,
+        IReadOnlyDictionary<string, string[]> source)
+    {
+        foreach (var (key, messages) in source)
+        {
+            if (target.TryGetValue(key, out var existing))
+            {
+                target[key] = existing.Concat(messages).Distinct().ToArray();
+            }
+            else
+            {
+                target[key] = messages.ToArray();
+            }
+        }
+    }
+
+    public sealed record EventSessionZoomReadiness(
+        Guid SessionId,
+        string Title,
+        string? JoinUrl,
+        string? ZoomMeetingId,
+        string? SyncStatus);
+
+    public static Dictionary<string, string[]> ValidatePublishZoomReadiness(
+        EventDeliveryMode deliveryMode,
+        IReadOnlyList<EventSessionZoomReadiness> sessions)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (deliveryMode == EventDeliveryMode.Offline)
+            return errors;
+
+        if (sessions.Count == 0)
+        {
+            errors["sessions"] = ["Online and hybrid events require at least one session with a synced Zoom meeting before publishing."];
+            return errors;
+        }
+
+        var sessionIssues = new List<string>();
+        foreach (var session in sessions)
+        {
+            var label = string.IsNullOrWhiteSpace(session.Title)
+                ? session.SessionId.ToString()
+                : $"{session.Title.Trim()} ({session.SessionId})";
+
+            if (string.IsNullOrWhiteSpace(session.ZoomMeetingId) && string.IsNullOrWhiteSpace(session.SyncStatus))
+            {
+                sessionIssues.Add($"Session '{label}' is missing a linked Zoom meeting.");
+                continue;
+            }
+
+            if (!string.Equals(session.SyncStatus, EventZoomSyncStatuses.Synced, StringComparison.Ordinal))
+            {
+                var statusText = string.IsNullOrWhiteSpace(session.SyncStatus) ? "unknown" : session.SyncStatus;
+                sessionIssues.Add($"Session '{label}' Zoom meeting is not synced (status: {statusText}).");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(session.ZoomMeetingId))
+            {
+                sessionIssues.Add($"Session '{label}' is missing a Zoom meeting ID.");
+                continue;
+            }
+
+            if (EventJoinUrlValidator.NormalizeSafeJoinUrl(session.JoinUrl) is null)
+            {
+                sessionIssues.Add($"Session '{label}' is missing a valid HTTPS Zoom join URL.");
+            }
+        }
+
+        if (sessionIssues.Count > 0)
+        {
+            errors["zoom"] = sessionIssues.ToArray();
+        }
+
         return errors;
     }
 

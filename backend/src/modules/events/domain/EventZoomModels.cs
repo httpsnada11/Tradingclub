@@ -65,4 +65,6 @@ public sealed record EventZoomMeetingSave(
     string? StartTime,
     int? Duration,
     string? Timezone,
-    string? ZoomStatus);
+    string? ZoomStatus,
+    string? JoinUrl = null,
+    bool UpdateJoinUrl = false);

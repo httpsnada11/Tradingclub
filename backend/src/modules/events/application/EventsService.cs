@@ -277,8 +277,8 @@ public sealed class EventsService(IEventStore store, TimeProvider clock) : IEven
         var details = await store.GetByIdAsync(eventId, cancellationToken)
             ?? throw new EventsNotFoundException("Event was not found.");
 
-        if (!details.Sessions.Any(session => session.Id == sessionId))
-            throw new EventsNotFoundException("Session was not found.");
+        var existing = details.Sessions.FirstOrDefault(session => session.Id == sessionId)
+            ?? throw new EventsNotFoundException("Session was not found.");
 
         ThrowIfInvalid(EventValidation.ValidateSession(
             request,
@@ -294,7 +294,7 @@ public sealed class EventsService(IEventStore store, TimeProvider clock) : IEven
                 request.EndsAtUtc!.Value,
                 request.HostName,
                 request.JoinUrl,
-                request.SortOrder ?? 0),
+                request.SortOrder ?? existing.SortOrder),
             cancellationToken)
             ?? throw new EventsNotFoundException("Session was not found.");
 

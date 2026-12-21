@@ -10,6 +10,7 @@ public static class EventMapping
     {
         var e = item.Event;
         var reg = item.CurrentUserRegistration;
+        var isJoinEligible = IsJoinEligible(e.Status, reg);
         return new EventListItemDto(
             e.Id,
             e.Slug,
@@ -21,7 +22,7 @@ public static class EventMapping
             e.EndsAtUtc.UtcDateTime,
             e.Timezone,
             e.Location,
-            e.MeetingUrl,
+            isJoinEligible ? EventJoinUrlValidator.NormalizeSafeJoinUrl(e.MeetingUrl) : null,
             e.CapacityNullable,
             item.AvailableSeats,
             e.RecordingEnabled,
@@ -32,6 +33,7 @@ public static class EventMapping
     public static EventDetailDto ToDto(this EventDetails details, EventRegistrationModel? myRegistration, int registeredCount)
     {
         var e = details.Event;
+        var isJoinEligible = IsJoinEligible(e.Status, myRegistration);
         var availableSeats = e.CapacityNullable.HasValue
             ? Math.Max(0, e.CapacityNullable.Value - registeredCount)
             : (int?)null;
@@ -48,17 +50,34 @@ public static class EventMapping
             e.EndsAtUtc.UtcDateTime,
             e.Timezone,
             e.Location,
-            e.MeetingUrl,
+            isJoinEligible ? EventJoinUrlValidator.NormalizeSafeJoinUrl(e.MeetingUrl) : null,
             e.CapacityNullable,
             availableSeats,
             e.RecordingEnabled,
-            e.ZoomMeetingId,
-            details.Sessions.Select(ToDto).ToList(),
+            null,
+            details.Sessions.Select(session =>
+            {
+                var includeJoinUrl = isJoinEligible
+                    && (myRegistration!.EventSessionId is null || myRegistration.EventSessionId == session.Id);
+                return session.ToDto(includeJoinUrl);
+            }).ToList(),
             myRegistration?.ToMyDto());
     }
 
-    public static EventSessionDto ToDto(this EventSession session) =>
-        new(session.Id, session.EventId, session.Title, session.StartsAtUtc.UtcDateTime, session.EndsAtUtc.UtcDateTime, session.HostName, session.JoinUrl, session.SortOrder);
+    public static EventSessionDto ToDto(this EventSession session, bool includeJoinUrl = false) =>
+        new(
+            session.Id,
+            session.EventId,
+            session.Title,
+            session.StartsAtUtc.UtcDateTime,
+            session.EndsAtUtc.UtcDateTime,
+            session.HostName,
+            includeJoinUrl ? EventJoinUrlValidator.NormalizeSafeJoinUrl(session.JoinUrl) : null,
+            session.SortOrder);
+
+    private static bool IsJoinEligible(EventStatus status, EventRegistrationModel? registration)
+        => status == EventStatus.Published
+            && registration is { Status: EventRegistrationStatus.Registered };
 
     public static AdminEventSessionDto ToAdminDto(this EventSession session) =>
         new(session.Id, session.EventId, session.Title, session.StartsAtUtc.UtcDateTime, session.EndsAtUtc.UtcDateTime, session.HostName, session.JoinUrl, session.SortOrder);

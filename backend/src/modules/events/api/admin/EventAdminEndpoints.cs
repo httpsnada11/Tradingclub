@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using MyBackend.Modules.Events.Api.Customer;
 using MyBackend.Modules.Events.Application;
 using MyBackend.Modules.Events.Domain;
+using MyBackend.Shared.Audit;
 using MyBackend.Shared.Security;
 
 namespace MyBackend.Modules.Events.Api.Admin;
@@ -270,16 +271,20 @@ public static class AdminEventEndpoints
     private static async Task<IResult> CreateZoomMeeting(
         Guid eventId,
         Guid sessionId,
+        ICurrentUser currentUser,
+        IAuditLog auditLog,
         IEventsZoomService zoom,
         CancellationToken cancellationToken)
     {
         try
         {
             var result = await zoom.CreateMeetingAsync(eventId, sessionId, cancellationToken);
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.create", eventId, sessionId, "succeeded", result.ZoomMeetingId, result.SyncStatus, null);
             return Results.Ok(ToDto(result));
         }
         catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
         {
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.create", eventId, sessionId, "failed", null, null, exception);
             return EventEndpointErrors.ToProblem(exception);
         }
     }
@@ -304,16 +309,20 @@ public static class AdminEventEndpoints
     private static async Task<IResult> UpdateZoomMeeting(
         Guid eventId,
         Guid sessionId,
+        ICurrentUser currentUser,
+        IAuditLog auditLog,
         IEventsZoomService zoom,
         CancellationToken cancellationToken)
     {
         try
         {
             var result = await zoom.UpdateMeetingAsync(eventId, sessionId, cancellationToken);
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.update", eventId, sessionId, "succeeded", result.ZoomMeetingId, result.SyncStatus, null);
             return Results.Ok(ToDto(result));
         }
         catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
         {
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.update", eventId, sessionId, "failed", null, null, exception);
             return EventEndpointErrors.ToProblem(exception);
         }
     }
@@ -321,18 +330,60 @@ public static class AdminEventEndpoints
     private static async Task<IResult> DeleteZoomMeeting(
         Guid eventId,
         Guid sessionId,
+        ICurrentUser currentUser,
+        IAuditLog auditLog,
         IEventsZoomService zoom,
         CancellationToken cancellationToken)
     {
         try
         {
             await zoom.DeleteMeetingAsync(eventId, sessionId, cancellationToken);
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.delete", eventId, sessionId, "succeeded", null, EventZoomSyncStatuses.NotSynced, null);
             return Results.NoContent();
         }
         catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
         {
+            RecordZoomAudit(auditLog, currentUser, "events.zoom.delete", eventId, sessionId, "failed", null, null, exception);
             return EventEndpointErrors.ToProblem(exception);
         }
+    }
+
+    private static void RecordZoomAudit(
+        IAuditLog auditLog,
+        ICurrentUser currentUser,
+        string action,
+        Guid eventId,
+        Guid sessionId,
+        string outcome,
+        string? zoomMeetingId,
+        string? syncStatus,
+        Exception? exception)
+    {
+        var metadata = new Dictionary<string, string?>
+        {
+            ["eventId"] = eventId.ToString(),
+            ["sessionId"] = sessionId.ToString(),
+            ["outcome"] = outcome
+        };
+
+        if (!string.IsNullOrWhiteSpace(zoomMeetingId))
+            metadata["zoomMeetingId"] = zoomMeetingId;
+
+        if (!string.IsNullOrWhiteSpace(syncStatus))
+            metadata["syncStatus"] = syncStatus;
+
+        if (exception is not null)
+        {
+            metadata["errorType"] = exception.GetType().Name;
+            if (exception is EventZoomRemoteException remote && !string.IsNullOrWhiteSpace(remote.ZoomErrorCode))
+                metadata["errorCode"] = remote.ZoomErrorCode;
+        }
+
+        auditLog.Record(
+            string.IsNullOrWhiteSpace(currentUser.UserId) ? "unknown" : currentUser.UserId,
+            action,
+            $"event:{eventId}/session:{sessionId}/zoom",
+            metadata);
     }
 
     private static AdminEventZoomMeetingDto ToDto(EventZoomMeetingStatus status)

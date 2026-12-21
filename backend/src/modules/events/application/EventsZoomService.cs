@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using MyBackend.Modules.Events.Domain;
 using MyBackend.Modules.Events.Domain.Ports;
 using MyBackend.Modules.Zoom.Domain;
@@ -11,8 +12,15 @@ namespace MyBackend.Modules.Events.Application;
 public sealed class EventsZoomService(
     IEventStore store,
     IZoomApiClient zoomClient,
-    TimeProvider timeProvider) : IEventsZoomService
+    TimeProvider timeProvider,
+    ILogger<EventsZoomService>? logger = null) : IEventsZoomService
 {
+    private static readonly TimeSpan StaleClaimThreshold = TimeSpan.FromMinutes(2);
+    private const string ErrorClaimAcquired = "claim_acquired";
+    private const string ErrorRemoteCreateRequested = "remote_create_requested";
+    private const string ErrorCreateOutcomeUnknown = "create_outcome_unknown";
+    private const string ErrorPersistenceFailedRemoteCreated = "persistence_failed_remote_created";
+
     public async Task<EventZoomMeetingStatus> CreateMeetingAsync(
         Guid eventId,
         Guid sessionId,
@@ -23,7 +31,20 @@ public sealed class EventsZoomService(
 
         if (context.Meeting?.HasLocalLink == true)
         {
+            // Safe recovery: if DB failed after remote create, verify the original meeting exists
+            // and reconcile local state. Never create a second Zoom meeting.
+            if (CanRecoverExistingMeeting(context.Meeting))
+            {
+                return await ReconcileExistingMeetingAsync(context, cancellationToken);
+            }
+
             throw new EventZoomConflictException("This session already has a Zoom meeting.");
+        }
+
+        if (IsUncertainOutcome(context.Meeting))
+        {
+            throw new EventZoomConflictException(
+                "Previous Zoom meeting creation outcome is unknown. Automatic retry is blocked to prevent duplicate meetings; manual reconciliation is required.");
         }
 
         if (!await TryClaimAsync(eventId, sessionId, cancellationToken))
@@ -31,36 +52,97 @@ public sealed class EventsZoomService(
             throw new EventZoomConflictException("Zoom meeting creation is already in progress for this session.");
         }
 
+        // Mark claim as "remote call not yet issued" so stale recovery is safe before create.
+        await TryMarkClaimPhaseAsync(context, ErrorClaimAcquired, cancellationToken);
+
         ZoomMeetingDetails details;
+        try
+        {
+            await TryMarkClaimPhaseAsync(context, ErrorRemoteCreateRequested, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception) || exception is OperationCanceledException)
+        {
+            await TrySaveFailureAsync(
+                context,
+                EventZoomSyncStatuses.Syncing,
+                ErrorCreateOutcomeUnknown,
+                CancellationToken.None);
+            throw new EventZoomPersistenceException(
+                "Could not persist Zoom meeting claim state before remote creation; automatic retry is blocked to prevent duplicates.",
+                exception);
+        }
+
         try
         {
             details = await zoomClient.CreateMeetingAsync(BuildCreateRequest(context), cancellationToken);
         }
-        catch (Exception exception) when (IsZoomFailure(exception, cancellationToken))
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             await TrySaveFailureAsync(
                 context,
-                EventZoomSyncStatuses.Failed,
-                ErrorCodeFrom(exception),
-                cancellationToken);
-            throw ToRemoteException("Zoom meeting creation failed.", exception);
+                EventZoomSyncStatuses.Syncing,
+                "create_outcome_unknown",
+                CancellationToken.None);
+            throw;
+        }
+        catch (Exception exception) when (IsZoomFailure(exception, cancellationToken)
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            var uncertain = IsUncertainCreateFailure(exception, cancellationToken)
+                || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+            var errorCode = ErrorCodeFrom(exception);
+            await TrySaveFailureAsync(
+                context,
+                uncertain ? EventZoomSyncStatuses.Syncing : EventZoomSyncStatuses.Failed,
+                uncertain ? ErrorCreateOutcomeUnknown : errorCode,
+                CancellationToken.None);
+            LogSafeZoomFailure("create", context, errorCode, ZoomStatusCode(exception));
+            if (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                throw new EventZoomRemoteException(
+                    "Zoom meeting creation outcome is unknown; automatic retry is blocked to prevent duplicates.",
+                    null,
+                    "timeout",
+                    exception);
+            }
+            throw ToRemoteException(
+                uncertain
+                    ? "Zoom meeting creation outcome is unknown; automatic retry is blocked to prevent duplicates."
+                    : SafeFailureMessage("Zoom meeting creation failed.", exception),
+                exception);
         }
 
         var save = BuildSyncedSave(context, details, NowUtc());
         try
         {
-            await SaveAsync(eventId, sessionId, save, cancellationToken);
+            await SaveAsync(eventId, sessionId, save, CancellationToken.None);
         }
-        catch (Exception exception) when (IsPersistenceFailure(exception))
+        catch (Exception exception) when (IsPersistenceFailure(exception) || exception is OperationCanceledException)
         {
-            await TryCompensateDeleteAsync(details.Id, cancellationToken);
-            await TrySaveFailureAsync(
-                context,
-                EventZoomSyncStatuses.Failed,
-                "persistence_failed",
-                CancellationToken.None);
+            // Preserve remote meeting identifiers for manual recovery; do not auto-delete.
+            var recoverySave = save with
+            {
+                SyncStatus = EventZoomSyncStatuses.Failed,
+                LastSyncErrorCode = "persistence_failed_remote_created",
+                LastSyncedAtUtc = NowUtc(),
+                UpdatedAtUtc = NowUtc(),
+                ZoomStatus = Normalize(details.Status) ?? EventZoomSyncStatuses.Failed
+            };
+            try
+            {
+                await SaveAsync(eventId, sessionId, recoverySave, CancellationToken.None);
+            }
+            catch (Exception recoveryEx) when (IsPersistenceFailure(recoveryEx))
+            {
+                // Remote meeting exists; local state could not be persisted.
+            }
+
             throw new EventZoomPersistenceException(
-                "Zoom meeting was created but could not be persisted; remote deletion was attempted.",
+                "Zoom meeting was created remotely but local persistence failed; meeting identifiers were preserved for manual recovery.",
                 exception);
         }
 
@@ -82,11 +164,13 @@ public sealed class EventsZoomService(
         }
         catch (Exception exception) when (IsZoomFailure(exception, cancellationToken))
         {
+            var errorCode = ErrorCodeFrom(exception);
             var status = ZoomStatusCode(exception) == HttpStatusCode.NotFound
                 ? EventZoomSyncStatuses.NotFound
                 : EventZoomSyncStatuses.Failed;
-            await TrySaveFailureAsync(context, status, ErrorCodeFrom(exception), cancellationToken);
-            throw ToRemoteException("Zoom meeting retrieval failed.", exception);
+            await TrySaveFailureAsync(context, status, errorCode, cancellationToken);
+            LogSafeZoomFailure("get", context, errorCode, ZoomStatusCode(exception));
+            throw ToRemoteException(SafeFailureMessage("Zoom meeting retrieval failed.", exception), exception);
         }
 
         var save = BuildSyncedSave(context, details, NowUtc());
@@ -109,12 +193,14 @@ public sealed class EventsZoomService(
         }
         catch (Exception exception) when (IsZoomFailure(exception, cancellationToken))
         {
+            var errorCode = ErrorCodeFrom(exception);
             await TrySaveFailureAsync(
                 context,
                 EventZoomSyncStatuses.Failed,
-                ErrorCodeFrom(exception),
+                errorCode,
                 cancellationToken);
-            throw ToRemoteException("Zoom meeting update failed.", exception);
+            LogSafeZoomFailure("update", context, errorCode, ZoomStatusCode(exception));
+            throw ToRemoteException(SafeFailureMessage("Zoom meeting update failed.", exception), exception);
         }
 
         var now = NowUtc();
@@ -158,12 +244,14 @@ public sealed class EventsZoomService(
         }
         catch (Exception exception) when (IsZoomFailure(exception, cancellationToken))
         {
+            var errorCode = ErrorCodeFrom(exception);
             await TrySaveFailureAsync(
                 context,
                 EventZoomSyncStatuses.Failed,
-                ErrorCodeFrom(exception),
+                errorCode,
                 cancellationToken);
-            throw ToRemoteException("Zoom meeting deletion failed.", exception);
+            LogSafeZoomFailure("delete", context, errorCode, ZoomStatusCode(exception));
+            throw ToRemoteException(SafeFailureMessage("Zoom meeting deletion failed.", exception), exception);
         }
 
         var now = NowUtc();
@@ -178,7 +266,9 @@ public sealed class EventsZoomService(
             null,
             null,
             null,
-            null);
+            null,
+            JoinUrl: null,
+            UpdateJoinUrl: true);
 
         await SaveAsync(eventId, sessionId, save, cancellationToken);
     }
@@ -207,6 +297,43 @@ public sealed class EventsZoomService(
         }
     }
 
+    private async Task<EventZoomMeetingStatus> ReconcileExistingMeetingAsync(
+        EventZoomSessionContext context,
+        CancellationToken cancellationToken)
+    {
+        if (context.Meeting is null
+            || !long.TryParse(
+                context.Meeting.ZoomMeetingId,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var meetingId)
+            || meetingId <= 0)
+        {
+            throw new EventZoomConflictException(
+                "Zoom meeting was created but local recovery data is incomplete. Automatic retry is blocked; admin recovery is required.");
+        }
+
+        ZoomMeetingDetails details;
+        try
+        {
+            details = await zoomClient.GetMeetingAsync(meetingId, cancellationToken);
+        }
+        catch (Exception exception) when (IsZoomFailure(exception, cancellationToken))
+        {
+            if (ZoomStatusCode(exception) == HttpStatusCode.NotFound)
+            {
+                throw new EventZoomConflictException(
+                    "The original Zoom meeting could not be found for recovery. Automatic retry is blocked; admin recovery is required.");
+            }
+
+            throw ToRemoteException("Zoom meeting recovery check failed.", exception);
+        }
+
+        var save = BuildSyncedSave(context, details, NowUtc());
+        await SaveAsync(context.EventId, context.SessionId, save, cancellationToken);
+        return BuildStatus(context, save);
+    }
+
     private async Task SaveAsync(
         Guid eventId,
         Guid sessionId,
@@ -222,6 +349,36 @@ public sealed class EventsZoomService(
         {
             throw new EventZoomPersistenceException(
                 "Could not persist Zoom meeting state.",
+                exception);
+        }
+    }
+
+    private async Task TryMarkClaimPhaseAsync(
+        EventZoomSessionContext context,
+        string errorCode,
+        CancellationToken cancellationToken)
+    {
+        var now = NowUtc();
+        var save = new EventZoomMeetingSave(
+            Normalize(context.Meeting?.ZoomMeetingId),
+            Normalize(context.Meeting?.ZoomMeetingUuid),
+            EventZoomSyncStatuses.Syncing,
+            context.Meeting?.LastSyncedAtUtc,
+            errorCode,
+            now,
+            context.Meeting?.Topic,
+            context.Meeting?.StartTime,
+            context.Meeting?.Duration,
+            context.Meeting?.Timezone,
+            context.Meeting?.ZoomStatus);
+        try
+        {
+            await store.SaveZoomMeetingAsync(context.EventId, context.SessionId, save, cancellationToken);
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception))
+        {
+            throw new EventZoomPersistenceException(
+                "Could not persist Zoom meeting claim state.",
                 exception);
         }
     }
@@ -312,7 +469,9 @@ public sealed class EventsZoomService(
             Normalize(details.StartTime) ?? BuildStartTime(context),
             details.Duration > 0 ? details.Duration : BuildDuration(context),
             Normalize(details.Timezone) ?? Normalize(context.Timezone),
-            Normalize(details.Status) ?? EventZoomSyncStatuses.Synced);
+            Normalize(details.Status) ?? EventZoomSyncStatuses.Synced,
+            JoinUrl: EventJoinUrlValidator.NormalizeSafeJoinUrl(details.JoinUrl),
+            UpdateJoinUrl: true);
 
     private static EventZoomMeetingStatus BuildStatus(
         EventZoomSessionContext context,
@@ -418,7 +577,26 @@ public sealed class EventsZoomService(
 
     private static bool IsZoomFailure(Exception exception, CancellationToken cancellationToken)
         => exception is ZoomApiException
+            or ZoomConfigurationException
+            or ZoomTokenException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    private static bool IsUncertainCreateFailure(Exception exception, CancellationToken cancellationToken)
+        => exception is ZoomApiTimeoutException
+            or ZoomApiInvalidResponseException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    private static bool IsUncertainOutcome(EventZoomMeetingStatus? meeting)
+        => meeting is not null
+            && !meeting.HasLocalLink
+            && meeting.SyncStatus == EventZoomSyncStatuses.Syncing
+            && (string.Equals(meeting.LastSyncErrorCode, ErrorRemoteCreateRequested, StringComparison.Ordinal)
+                || string.Equals(meeting.LastSyncErrorCode, ErrorCreateOutcomeUnknown, StringComparison.Ordinal));
+
+    private static bool CanRecoverExistingMeeting(EventZoomMeetingStatus? meeting)
+        => meeting is not null
+            && meeting.HasLocalLink
+            && string.Equals(meeting.LastSyncErrorCode, ErrorPersistenceFailedRemoteCreated, StringComparison.Ordinal);
 
     private static bool IsPersistenceFailure(Exception exception)
         => exception is DbUpdateException or EventZoomPersistenceException;
@@ -427,19 +605,54 @@ public sealed class EventsZoomService(
         => exception switch
         {
             ZoomApiException api => api.StatusCode,
+            ZoomConfigurationException => HttpStatusCode.ServiceUnavailable,
+            ZoomTokenException => HttpStatusCode.BadGateway,
             _ => null
         };
 
     private static string ErrorCodeFrom(Exception exception)
         => exception switch
         {
+            ZoomConfigurationException => "zoom_not_configured",
+            ZoomTokenException => "zoom_auth_failed",
             ZoomApiTimeoutException => "timeout",
             ZoomApiUnauthorizedException => "unauthorized",
             ZoomApiInvalidResponseException => "invalid_response",
-            ZoomApiException api => Normalize(api.ErrorCode) ?? "zoom_api_error",
+            ZoomApiException api => Normalize(api.ErrorCode) ?? api.StatusCode switch
+            {
+                HttpStatusCode.Forbidden => "forbidden",
+                HttpStatusCode.TooManyRequests => "rate_limited",
+                _ => "zoom_api_error"
+            },
             OperationCanceledException => "timeout",
             _ => "zoom_error"
         };
+
+    private static string SafeFailureMessage(string fallback, Exception exception)
+        => exception switch
+        {
+            ZoomConfigurationException => "Zoom integration is not configured.",
+            ZoomTokenException => "Zoom authentication failed.",
+            ZoomApiUnauthorizedException => "Zoom authentication was rejected.",
+            ZoomApiException { StatusCode: HttpStatusCode.Forbidden } => "Zoom permission was denied.",
+            ZoomApiException { StatusCode: HttpStatusCode.TooManyRequests } => "Zoom rate limit was reached. Please retry later.",
+            _ => fallback
+        };
+
+    private void LogSafeZoomFailure(
+        string operation,
+        EventZoomSessionContext context,
+        string errorCode,
+        HttpStatusCode? statusCode)
+    {
+        logger?.LogWarning(
+            "Zoom {Operation} failed for event {EventId} session {SessionId} with error code {ErrorCode} and status {StatusCode}.",
+            operation,
+            context.EventId,
+            context.SessionId,
+            errorCode,
+            statusCode is null ? null : (int)statusCode.Value);
+    }
 
     private static EventZoomRemoteException ToRemoteException(string message, Exception exception)
         => new(message, ZoomStatusCode(exception), ErrorCodeFrom(exception), exception);
@@ -467,3 +680,4 @@ public sealed class EventsZoomService(
 
     private DateTime NowUtc() => timeProvider.GetUtcNow().UtcDateTime;
 }
+

@@ -400,27 +400,25 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
 
             var startsAtUtc = command.StartsAtUtc.UtcDateTime;
             var endsAtUtc = command.EndsAtUtc.UtcDateTime;
-            var bookedSessionIds = await dbContext.Set<EventRegistrationRecord>()
+            var existingSessions = await dbContext.Set<EventSessionRecord>()
                 .AsNoTracking()
-                .Where(r => r.EventId == command.Id
-                    && r.Status == StatusRegistered
-                    && r.EventSessionId != null)
-                .Select(r => r.EventSessionId!.Value)
-                .Distinct()
+                .Where(s => s.EventId == command.Id)
+                .OrderBy(s => s.SortOrder)
+                .ThenBy(s => s.StartsAtUtc)
+                .ThenBy(s => s.Id)
                 .ToListAsync(cancellationToken);
 
-            if (bookedSessionIds.Count > 0)
-            {
-                var bookedSessionOutsideWindow = await dbContext.Set<EventSessionRecord>()
-                    .AsNoTracking()
-                    .AnyAsync(
-                        s => bookedSessionIds.Contains(s.Id)
-                            && (s.StartsAtUtc < startsAtUtc || s.EndsAtUtc > endsAtUtc),
-                        cancellationToken);
+            var windowErrors = MyBackend.Modules.Events.Application.EventValidation.ValidateSessionsWithinEventWindow(
+                startsAtUtc,
+                endsAtUtc,
+                existingSessions.Select(s => new MyBackend.Modules.Events.Application.EventValidation.EventSessionWindow(
+                    s.Id,
+                    s.Title,
+                    s.StartsAtUtc,
+                    s.EndsAtUtc)).ToList());
 
-                if (bookedSessionOutsideWindow)
-                    throw new EventConflictException("Booked sessions fall outside the event time window.");
-            }
+            if (windowErrors.Count > 0)
+                throw new MyBackend.Modules.Events.Application.EventsValidationException(windowErrors);
 
             entity.Slug = command.Slug.Trim();
             entity.Title = command.Title.Trim();
@@ -482,10 +480,45 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
                 entity.MeetingUrl,
                 entity.ZoomMeetingId);
             _ = ParseEventType(entity.EventType);
-            _ = ParseDeliveryMode(entity.DeliveryMode);
+            var deliveryMode = ParseDeliveryMode(entity.DeliveryMode);
 
             if (string.IsNullOrWhiteSpace(entity.CreatedByUserId))
                 throw new EventConflictException("Event creator is required.");
+
+            var sessions = await dbContext.Set<EventSessionRecord>()
+                .AsNoTracking()
+                .Include(s => s.ZoomMeeting)
+                .Where(s => s.EventId == eventId)
+                .OrderBy(s => s.SortOrder)
+                .ThenBy(s => s.StartsAtUtc)
+                .ThenBy(s => s.Id)
+                .ToListAsync(cancellationToken);
+
+            var publishErrors = MyBackend.Modules.Events.Application.EventValidation.ValidateSessionsWithinEventWindow(
+                entity.StartsAtUtc,
+                entity.EndsAtUtc,
+                sessions.Select(s => new MyBackend.Modules.Events.Application.EventValidation.EventSessionWindow(
+                    s.Id,
+                    s.Title,
+                    s.StartsAtUtc,
+                    s.EndsAtUtc)).ToList());
+
+            if (deliveryMode is EventDeliveryMode.Online or EventDeliveryMode.Hybrid)
+            {
+                var readinessErrors = MyBackend.Modules.Events.Application.EventValidation.ValidatePublishZoomReadiness(
+                    deliveryMode,
+                    sessions.Select(s => new MyBackend.Modules.Events.Application.EventValidation.EventSessionZoomReadiness(
+                        s.Id,
+                        s.Title,
+                        s.JoinUrl,
+                        s.ZoomMeeting?.ZoomMeetingId,
+                        s.ZoomMeeting?.SyncStatus)).ToList());
+
+                MyBackend.Modules.Events.Application.EventValidation.MergeErrors(publishErrors, readinessErrors);
+            }
+
+            if (publishErrors.Count > 0)
+                throw new MyBackend.Modules.Events.Application.EventsValidationException(publishErrors);
 
             entity.Status = "published";
             entity.UpdatedAtUtc = nowUtc.UtcDateTime;
@@ -663,8 +696,10 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
             entity.Title = command.Title.Trim();
             entity.StartsAtUtc = command.StartsAtUtc.UtcDateTime;
             entity.EndsAtUtc = command.EndsAtUtc.UtcDateTime;
-            entity.HostName = command.HostName;
-            entity.JoinUrl = command.JoinUrl;
+            if (command.HostName is not null)
+                entity.HostName = command.HostName;
+            if (command.JoinUrl is not null)
+                entity.JoinUrl = command.JoinUrl;
             entity.SortOrder = command.SortOrder;
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -782,7 +817,7 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
             session.StartsAtUtc,
             session.EndsAtUtc,
             activeRegistrations,
-            ToZoomStatus(zoom));
+            ToZoomStatus(eventId, sessionId, zoom));
     }
 
     public async Task<bool> TryClaimZoomMeetingAsync(
@@ -822,7 +857,14 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
 
                 if (zoom.SyncStatus == EventZoomSyncStatuses.Syncing)
                 {
-                    return false;
+                    var uncertain = IsUncertainOutcome(zoom.LastSyncErrorCode);
+                    var stale = zoom.UpdatedAtUtc <= nowUtc - TimeSpan.FromMinutes(2);
+                    if (uncertain || !stale)
+                    {
+                        return false;
+                    }
+                    // Stale non-uncertain claim (process likely died before remote create call completed).
+                    // Reclaim is allowed; caller must not use this for uncertain outcomes.
                 }
 
                 zoom.SyncStatus = EventZoomSyncStatuses.Syncing;
@@ -901,6 +943,11 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
             zoom.LastSyncedAtUtc = save.LastSyncedAtUtc;
             zoom.LastSyncErrorCode = NormalizeZoomValue(save.LastSyncErrorCode, 64);
             zoom.UpdatedAtUtc = save.UpdatedAtUtc;
+
+            if (save.UpdateJoinUrl)
+            {
+                session.JoinUrl = NormalizeZoomValue(save.JoinUrl, 1000);
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -1013,12 +1060,15 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
             .FromSql($"SELECT * FROM \"events\" WHERE \"id\" = {eventId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    private static EventZoomMeetingStatus? ToZoomStatus(EventSessionZoomMeetingRecord? zoom)
+    private static EventZoomMeetingStatus? ToZoomStatus(
+        Guid eventId,
+        Guid sessionId,
+        EventSessionZoomMeetingRecord? zoom)
         => zoom is null
             ? null
             : new EventZoomMeetingStatus(
-                zoom.EventSessionId,
-                zoom.EventSessionId,
+                eventId,
+                sessionId,
                 zoom.ZoomMeetingId,
                 zoom.ZoomMeetingUuid,
                 zoom.SyncStatus,
@@ -1029,6 +1079,11 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
                 null,
                 null,
                 null);
+
+    private static bool IsUncertainOutcome(string? errorCode)
+        => string.Equals(errorCode, "remote_create_requested", StringComparison.Ordinal)
+            || string.Equals(errorCode, "create_outcome_unknown", StringComparison.Ordinal)
+            || string.Equals(errorCode, "persistence_failed_remote_created", StringComparison.Ordinal);
 
     private static string? NormalizeZoomValue(string? value, int maxLength)
     {
@@ -1164,7 +1219,10 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
         if (command.EndsAtUtc <= command.StartsAtUtc)
             throw new EventConflictException("Session must end after it starts.");
 
-        if (command.StartsAtUtc.UtcDateTime < evt.StartsAtUtc || command.EndsAtUtc.UtcDateTime > evt.EndsAtUtc)
+        if (command.StartsAtUtc.UtcDateTime < evt.StartsAtUtc
+            || command.StartsAtUtc.UtcDateTime > evt.EndsAtUtc
+            || command.EndsAtUtc.UtcDateTime < evt.StartsAtUtc
+            || command.EndsAtUtc.UtcDateTime > evt.EndsAtUtc)
             throw new EventConflictException("Session must be within the event time window.");
     }
 

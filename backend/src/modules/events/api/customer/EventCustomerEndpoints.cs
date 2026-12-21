@@ -6,7 +6,7 @@ using MyBackend.Shared.Security;
 
 namespace MyBackend.Modules.Events.Api.Customer;
 
-internal static class EventEndpointErrors
+public static class EventEndpointErrors
 {
     public static bool IsKnown(Exception exception) => exception is
         EventsValidationException
@@ -55,11 +55,22 @@ internal static class EventEndpointErrors
             return StatusCodes.Status504GatewayTimeout;
         }
 
+        if (remote.ZoomErrorCode == "zoom_not_configured")
+        {
+            return StatusCodes.Status503ServiceUnavailable;
+        }
+
+        if (remote.ZoomErrorCode == "zoom_auth_failed")
+        {
+            return StatusCodes.Status502BadGateway;
+        }
+
         return remote.ZoomStatusCode switch
         {
             HttpStatusCode.NotFound => StatusCodes.Status409Conflict,
             HttpStatusCode.RequestTimeout => StatusCodes.Status504GatewayTimeout,
             HttpStatusCode.TooManyRequests => StatusCodes.Status503ServiceUnavailable,
+            HttpStatusCode.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
             { } status when (int)status >= 500 => StatusCodes.Status502BadGateway,
             _ => StatusCodes.Status502BadGateway
         };
