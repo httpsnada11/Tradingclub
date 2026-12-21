@@ -8,5 +8,7 @@ export const TRADING_CALCULATOR_MANIFEST: ModuleManifest = {
   icon: 'calculator',
   layout: 'app-shell',
   order: 20,
+  fullBleed: true,
+  hideFooter: true,
   enabled: true,
 };

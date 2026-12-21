@@ -16,7 +16,6 @@ import { ThemeName, ThemeService } from '../../../shared/theme/theme.service';
 import { TradingCalculatorEmbedService } from '../services/trading-calculator-embed.service';
 
 const FRAME_LOAD_TIMEOUT_MS = 8_000;
-const PROVIDER_READY_TIMEOUT_MS = 6_000;
 const THEME_DEBOUNCE_MS = 200;
 
 @Component({
@@ -36,16 +35,18 @@ export class TradingCalculatorPageComponent implements OnInit, OnDestroy {
   private loadTimer?: ReturnType<typeof setTimeout>;
   private themeTimer?: ReturnType<typeof setTimeout>;
   private observedTheme: ThemeName | null = null;
-  private providerTimerStarted = false;
 
   private readonly appliedTheme = signal<ThemeName>(this.themeService.theme());
   protected readonly frames = signal<number[]>([0]);
+  private readonly loaded = signal(false);
   private readonly timedOut = signal(false);
 
   protected readonly embed = computed(() =>
     this.embedService.build(this.appliedTheme(), this.i18nService.language()),
   );
-  protected readonly isLoading = computed(() => !this.timedOut() && this.embed() !== null);
+  protected readonly isLoading = computed(
+    () => !this.loaded() && !this.timedOut() && this.embed() !== null,
+  );
   protected readonly showTimeout = computed(() => this.timedOut() && this.embed() !== null);
   protected readonly frameGeneration = computed(() => this.frames()[0] ?? 0);
 
@@ -87,9 +88,9 @@ export class TradingCalculatorPageComponent implements OnInit, OnDestroy {
   }
 
   protected onFrameLoad(): void {
-    if (this.timedOut() || this.providerTimerStarted) return;
-    this.providerTimerStarted = true;
-    this.startLoadTimer(PROVIDER_READY_TIMEOUT_MS);
+    this.clearLoadTimer();
+    this.loaded.set(true);
+    this.timedOut.set(false);
   }
 
   protected retry(): void {
@@ -97,7 +98,7 @@ export class TradingCalculatorPageComponent implements OnInit, OnDestroy {
   }
 
   private recreateFrame(): void {
-    this.providerTimerStarted = false;
+    this.loaded.set(false);
     this.timedOut.set(false);
     this.frames.update((generations) => [(generations[0] ?? 0) + 1]);
     this.startLoadTimer();
