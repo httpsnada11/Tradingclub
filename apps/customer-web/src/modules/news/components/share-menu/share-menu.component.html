@@ -1,0 +1,8 @@
+<div *ngIf="open" class="share-menu" (click)="$event.stopPropagation()">
+  <button type="button" class="share-menu__backdrop" tabindex="-1" aria-hidden="true" (click)="close.emit(false)"></button>
+  <div id="news-share-menu" class="share-menu__panel" role="menu" [attr.aria-label]="label" (keydown)="onKeydown($event)">
+    <div class="share-menu__handle" aria-hidden="true"></div>
+    <p class="share-menu__title">{{ label }}</p>
+    <button *ngFor="let target of targets" type="button" role="menuitem" data-share-menu-item class="share-menu__item" (click)="action.emit(target)">{{ targetLabel(target) }}</button>
+  </div>
+</div>

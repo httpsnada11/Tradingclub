@@ -2,6 +2,7 @@ using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
+using MyBackend.Modules.News;
 using MyBackend.Shared.Modules;
 using Xunit;
 
@@ -84,7 +85,23 @@ public class ModuleCatalogTests
         Assert.Equal(ModuleAccessState.Available, modules[0].State);
     }
 
+    [Fact]
+    public async Task Catalog_lists_trading_calculator_as_available()
+    {
+        var service = new ModuleCatalogService(
+            CreateRegistry(),
+            new InMemoryEntitlementProvider(),
+            new InMemoryPermissionProvider());
+
+        var modules = await service.GetForUserAsync("user-1", CancellationToken.None);
+        var calculator = Assert.Single(modules, module => module.Id == "trading-calculator");
+
+        Assert.Equal("/trading-calculator", calculator.Route);
+        Assert.Equal(ModuleAccessState.Available, calculator.State);
+        Assert.Null(calculator.Reason);
+    }
+
     private static ModuleRegistry CreateRegistry() =>
-        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest }
+        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
             .Concat(ScaffoldModuleCatalog.Manifests));
 }

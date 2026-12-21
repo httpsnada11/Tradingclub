@@ -29,7 +29,8 @@ public sealed class CalendarApiTests : IAsyncLifetime
         {
             ["Jwt:Issuer"] = "TradingClub",
             ["Jwt:Audience"] = "TradingClubWeb",
-            ["Jwt:Key"] = "TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM_123456"
+            ["Jwt:Key"] = "TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM_123456",
+            ["Calendar:Provider"] = CalendarOptions.MockProvider
         };
         _config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
@@ -37,7 +38,7 @@ public sealed class CalendarApiTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Services.AddPlatformShared(_config);
-        builder.Services.AddCalendarModule();
+        builder.Services.AddCalendarModule(_config);
 
         _app = builder.Build();
         _app.UseRouting();

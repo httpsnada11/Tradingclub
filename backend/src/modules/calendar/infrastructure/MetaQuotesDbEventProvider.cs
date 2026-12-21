@@ -22,6 +22,21 @@ public sealed class MetaQuotesDbEventProvider(ICalendarEventStore store) : IEcon
             .ToList();
     }
 
+    public async Task<IReadOnlyList<EconomicEvent>> GetEventsAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        EconomicImpact? impact,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        var rows = await store.GetRangeAsync(fromUtc, toUtc, impact, currency, cancellationToken);
+        return rows
+            .Select(ToDomain)
+            .OrderBy(value => value.StartsAtUtc)
+            .ThenBy(value => value.Id, StringComparer.Ordinal)
+            .ToList();
+    }
+
     private static EconomicEvent ToDomain(CalendarStoredEvent row)
     {
         var forecast = CalendarValueFormatter.Format(row.Forecast, row.Digits, row.Multiplier, row.Unit);

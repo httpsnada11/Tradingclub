@@ -1,0 +1,110 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+
+namespace MyBackend.Startup;
+
+public static class StartupConfigurationGuard
+{
+    private const string ProviderKeySuffix = ":Provider";
+    private const string MockProvider = "Mock";
+    private const string ConnectionStringPasswordPlaceholder = "Password=password";
+    private const string ConnectionStringGenericPlaceholder = "YOUR_";
+    private const string JwtKeyPlaceholderMarker = "CHANGE_ME";
+    private const string DefaultSeedAdminPassword = "Admin12345!";
+
+    private static readonly string[] KnownProviderSettings =
+    [
+        "Calendar:Provider",
+        "News:Provider"
+    ];
+
+    private static readonly string[] RequiredSettings =
+    [
+        "ConnectionStrings:DefaultConnection",
+        "Calendar:Ingest:ApiKey",
+        "News:Finnhub:ApiKey"
+    ];
+
+    public static void Validate(IConfiguration configuration, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        if (!environment.IsProduction() && !environment.IsStaging())
+        {
+            return;
+        }
+
+        var errors = new List<string>();
+
+        foreach (var setting in ProviderSettings(configuration))
+        {
+            var provider = configuration[setting]?.Trim();
+            if (string.IsNullOrEmpty(provider))
+            {
+                errors.Add($"{setting} must name a real provider (the default is '{MockProvider}').");
+            }
+            else if (string.Equals(provider, MockProvider, StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"{setting} is set to the '{MockProvider}' provider.");
+            }
+        }
+
+        foreach (var setting in RequiredSettings)
+        {
+            if (string.IsNullOrWhiteSpace(configuration[setting]))
+            {
+                errors.Add($"{setting} is required but is empty.");
+            }
+        }
+
+        var connectionString = configuration["ConnectionStrings:DefaultConnection"];
+        if (!string.IsNullOrWhiteSpace(connectionString)
+            && (connectionString.Contains(ConnectionStringPasswordPlaceholder, StringComparison.OrdinalIgnoreCase)
+                || connectionString.Contains(ConnectionStringGenericPlaceholder, StringComparison.OrdinalIgnoreCase)))
+        {
+            errors.Add("ConnectionStrings:DefaultConnection contains a placeholder value.");
+        }
+
+        var jwtKey = configuration["Jwt:Key"]?.Trim();
+        if (string.IsNullOrEmpty(jwtKey))
+        {
+            errors.Add("Jwt:Key is required but is empty.");
+        }
+        else if (jwtKey.Contains(JwtKeyPlaceholderMarker, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add("Jwt:Key is set to a committed default placeholder.");
+        }
+
+        var seedAdminPassword = configuration["SeedAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(seedAdminPassword)
+            || string.Equals(seedAdminPassword.Trim(), DefaultSeedAdminPassword, StringComparison.Ordinal))
+        {
+            errors.Add("SeedAdmin:Password is empty or set to the committed default.");
+        }
+
+        if (errors.Count == 0)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Refusing to start in the {environment.EnvironmentName} environment. " +
+            "The following settings must be fixed (values are intentionally not shown): " +
+            string.Join(" ", errors));
+    }
+
+    private static IEnumerable<string> ProviderSettings(IConfiguration configuration)
+    {
+        var settings = new SortedSet<string>(KnownProviderSettings, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in configuration.AsEnumerable())
+        {
+            if (value is not null && key.EndsWith(ProviderKeySuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.Add(key);
+            }
+        }
+
+        return settings;
+    }
+}
