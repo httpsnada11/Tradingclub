@@ -54,6 +54,16 @@ export class AdminEventsApiService {
     );
   }
 
+  bulkCreateSessions(
+    eventId: string,
+    sessions: UpsertSessionRequest[]
+  ): Observable<AdminEventSessionDto[]> {
+    return this.http.post<AdminEventSessionDto[]>(
+      `${this.baseUrl}/${encodeURIComponent(eventId)}/sessions/bulk`,
+      { sessions }
+    );
+  }
+
   updateSession(
     eventId: string,
     sessionId: string,
