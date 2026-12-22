@@ -186,6 +186,9 @@ public sealed class EventSessionPreservationTests
                 Guid.NewGuid(), command.EventId, command.Title, command.StartsAtUtc, command.EndsAtUtc, command.HostName, command.JoinUrl, command.SortOrder));
         }
 
+        public Task<IReadOnlyList<EventSession>?> BulkAddSessionsAsync(Guid eventId, IReadOnlyList<EventSessionCommand> commands, CancellationToken cancellationToken)
+            => throw new NotImplementedException();
+
         public Task<EventSession?> UpdateSessionAsync(EventSessionCommand command, CancellationToken cancellationToken)
         {
             LastUpdateCommand = command;

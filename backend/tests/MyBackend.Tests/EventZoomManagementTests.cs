@@ -814,6 +814,7 @@ internal sealed class FakeEventStore : IEventStore
     public Task<EventRecordModel?> CancelEventAsync(EventCancelCommand command, CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<EventRecordModel?> CompleteEventAsync(Guid eventId, DateTimeOffset nowUtc, CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<EventSession?> AddSessionAsync(EventSessionCommand command, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public Task<IReadOnlyList<EventSession>?> BulkAddSessionsAsync(Guid eventId, IReadOnlyList<EventSessionCommand> commands, CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<EventSession?> UpdateSessionAsync(EventSessionCommand command, CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<bool> DeleteSessionAsync(Guid eventId, Guid sessionId, CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<PagedResult<EventRegistrant>> ListRegistrationsAsync(Guid eventId, EventRegistrationStatus? status, EventAttendanceStatus? attendanceStatus, int page, int pageSize, CancellationToken cancellationToken) => throw new NotImplementedException();

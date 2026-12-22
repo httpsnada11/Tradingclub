@@ -672,6 +672,83 @@ public sealed class EfEventStore(AppDbContext dbContext) : IEventStore
         }
     }
 
+    public async Task<IReadOnlyList<EventSession>?> BulkAddSessionsAsync(
+        Guid eventId,
+        IReadOnlyList<EventSessionCommand> commands,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var evt = await LockEventAsync(eventId, cancellationToken);
+            if (evt is null)
+                return null;
+
+            var hasExistingSessions = await dbContext.Set<EventSessionRecord>()
+                .AsNoTracking()
+                .AnyAsync(s => s.EventId == eventId, cancellationToken);
+
+            if (hasExistingSessions)
+                throw new EventConflictException("Cannot auto-generate sessions because this event already has sessions.");
+
+            if (commands.Count is < 1 or > MyBackend.Modules.Events.Application.EventValidation.MaxBulkSessions)
+                throw new EventConflictException($"Session count must be between 1 and {MyBackend.Modules.Events.Application.EventValidation.MaxBulkSessions}.");
+
+            var totalMinutes = (long)Math.Floor((evt.EndsAtUtc - evt.StartsAtUtc).TotalMinutes);
+            if (totalMinutes < commands.Count)
+                throw new EventConflictException($"Event duration must be at least {commands.Count} minute(s) to create {commands.Count} session(s).");
+
+            foreach (var command in commands)
+            {
+                ValidateSessionCommand(command, evt);
+            }
+
+            var overlapErrors = MyBackend.Modules.Events.Application.EventValidation.ValidateNoOverlaps(
+                commands.Select(c => (c.StartsAtUtc.UtcDateTime, c.EndsAtUtc.UtcDateTime, c.Title.Trim())).ToList());
+            if (overlapErrors.Count > 0)
+                throw new MyBackend.Modules.Events.Application.EventsValidationException(overlapErrors);
+
+            var entities = commands
+                .Select(command => new EventSessionRecord
+                {
+                    Id = Guid.NewGuid(),
+                    EventId = eventId,
+                    Title = command.Title.Trim(),
+                    StartsAtUtc = command.StartsAtUtc.UtcDateTime,
+                    EndsAtUtc = command.EndsAtUtc.UtcDateTime,
+                    HostName = command.HostName,
+                    JoinUrl = command.JoinUrl,
+                    SortOrder = command.SortOrder
+                })
+                .ToList();
+
+            dbContext.Set<EventSessionRecord>().AddRange(entities);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return entities
+                .OrderBy(s => s.SortOrder)
+                .ThenBy(s => s.StartsAtUtc)
+                .ThenBy(s => s.Id)
+                .Select(ToModel)
+                .ToList();
+        }
+        catch (DbUpdateException exception)
+        {
+            if (!TryTranslateWriteFailure(exception, out var conflict))
+                throw;
+
+            throw conflict;
+        }
+        catch (PostgresException exception)
+        {
+            if (!TryTranslateSqlState(exception.SqlState, out var conflict))
+                throw;
+
+            throw conflict;
+        }
+    }
+
     public async Task<EventSession?> UpdateSessionAsync(
         EventSessionCommand command,
         CancellationToken cancellationToken)

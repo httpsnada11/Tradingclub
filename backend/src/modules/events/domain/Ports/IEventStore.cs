@@ -49,6 +49,11 @@ public interface IEventStore
 
     Task<EventSession?> AddSessionAsync(EventSessionCommand command, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<EventSession>?> BulkAddSessionsAsync(
+        Guid eventId,
+        IReadOnlyList<EventSessionCommand> commands,
+        CancellationToken cancellationToken);
+
     Task<EventSession?> UpdateSessionAsync(EventSessionCommand command, CancellationToken cancellationToken);
 
     Task<bool> DeleteSessionAsync(Guid eventId, Guid sessionId, CancellationToken cancellationToken);

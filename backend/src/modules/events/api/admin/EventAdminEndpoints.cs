@@ -40,6 +40,9 @@ public static class AdminEventEndpoints
         group.MapPost("/{eventId:guid}/sessions", AddSession)
             .WithName("AddAdminEventSession");
 
+        group.MapPost("/{eventId:guid}/sessions/bulk", BulkAddSessions)
+            .WithName("BulkAddAdminEventSessions");
+
         group.MapPut("/{eventId:guid}/sessions/{sessionId:guid}", UpdateSession)
             .WithName("UpdateAdminEventSession");
 
@@ -191,6 +194,23 @@ public static class AdminEventEndpoints
         {
             var result = await events.AddSessionAsync(eventId, request, cancellationToken);
             return Results.Created($"/api/admin/events/{eventId}/sessions/{result.Id}", result);
+        }
+        catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
+        {
+            return EventEndpointErrors.ToProblem(exception);
+        }
+    }
+
+    private static async Task<IResult> BulkAddSessions(
+        Guid eventId,
+        [FromBody] BulkCreateEventSessionsRequest request,
+        IEventsService events,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await events.BulkAddSessionsAsync(eventId, request, cancellationToken);
+            return Results.Created($"/api/admin/events/{eventId}/sessions", result);
         }
         catch (Exception exception) when (EventEndpointErrors.IsKnown(exception))
         {

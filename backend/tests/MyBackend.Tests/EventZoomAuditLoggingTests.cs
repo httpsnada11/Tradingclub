@@ -168,6 +168,7 @@ public sealed class EventZoomAuditLoggingTests
         public Task<AdminEventDetailDto> CancelEventAsync(Guid eventId, CancellationToken cancellationToken) => throw new NotImplementedException();
         public Task<AdminEventDetailDto> CompleteEventAsync(Guid eventId, CancellationToken cancellationToken) => throw new NotImplementedException();
         public Task<AdminEventSessionDto> AddSessionAsync(Guid eventId, UpsertEventSessionRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task<IReadOnlyList<AdminEventSessionDto>> BulkAddSessionsAsync(Guid eventId, BulkCreateEventSessionsRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
         public Task<AdminEventSessionDto> UpdateSessionAsync(Guid eventId, Guid sessionId, UpsertEventSessionRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();
         public Task DeleteSessionAsync(Guid eventId, Guid sessionId, CancellationToken cancellationToken) => throw new NotImplementedException();
         public Task<AdminPagedResponseDto<AdminRegistrantDto>> ListRegistrationsAsync(Guid eventId, AdminRegistrationsQuery query, CancellationToken cancellationToken) => throw new NotImplementedException();

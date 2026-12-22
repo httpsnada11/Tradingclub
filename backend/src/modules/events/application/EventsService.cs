@@ -268,6 +268,40 @@ public sealed class EventsService(IEventStore store, TimeProvider clock) : IEven
         return session.ToAdminDto();
     }
 
+    public async Task<IReadOnlyList<AdminEventSessionDto>> BulkAddSessionsAsync(
+        Guid eventId,
+        BulkCreateEventSessionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var details = await store.GetByIdAsync(eventId, cancellationToken)
+            ?? throw new EventsNotFoundException("Event was not found.");
+
+        if (details.Sessions.Count > 0)
+            throw new EventConflictException("Cannot auto-generate sessions because this event already has sessions.");
+
+        ThrowIfInvalid(EventValidation.ValidateBulkSessions(
+            request.Sessions,
+            details.Event.StartsAtUtc,
+            details.Event.EndsAtUtc));
+
+        var commands = request.Sessions!
+            .Select((item, index) => new EventSessionCommand(
+                eventId,
+                null,
+                item.Title!.Trim(),
+                item.StartsAtUtc!.Value,
+                item.EndsAtUtc!.Value,
+                item.HostName,
+                item.JoinUrl,
+                item.SortOrder ?? (index + 1)))
+            .ToList();
+
+        var created = await store.BulkAddSessionsAsync(eventId, commands, cancellationToken)
+            ?? throw new EventsNotFoundException("Event was not found.");
+
+        return created.Select(s => s.ToAdminDto()).ToList();
+    }
+
     public async Task<AdminEventSessionDto> UpdateSessionAsync(
         Guid eventId,
         Guid sessionId,

@@ -77,6 +77,11 @@ public interface IEventsService
         UpsertEventSessionRequest request,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<AdminEventSessionDto>> BulkAddSessionsAsync(
+        Guid eventId,
+        BulkCreateEventSessionsRequest request,
+        CancellationToken cancellationToken);
+
     Task<AdminEventSessionDto> UpdateSessionAsync(
         Guid eventId,
         Guid sessionId,

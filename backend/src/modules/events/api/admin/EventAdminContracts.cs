@@ -61,6 +61,11 @@ public sealed record UpsertEventSessionRequest
     public int? SortOrder { get; init; }
 }
 
+public sealed record BulkCreateEventSessionsRequest
+{
+    public IReadOnlyList<UpsertEventSessionRequest>? Sessions { get; init; }
+}
+
 public sealed record UpdateAttendanceRequest
 {
     public string? AttendanceStatus { get; init; }

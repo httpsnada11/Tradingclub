@@ -9,6 +9,7 @@ public static class EventValidation
     public const int DefaultPage = 1;
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
+    public const int MaxBulkSessions = 20;
     private const int MaxTimeZoneIdLength = 64;
 
     private static readonly IReadOnlySet<string> IanaFixedNames = new HashSet<string>(StringComparer.Ordinal)
@@ -116,6 +117,91 @@ public static class EventValidation
 
         if (request.SortOrder is < 0)
             errors["sortOrder"] = ["sortOrder must be zero or greater."];
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateBulkSessions(
+        IReadOnlyList<UpsertEventSessionRequest>? sessions,
+        DateTimeOffset eventStartsAtUtc,
+        DateTimeOffset eventEndsAtUtc)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (sessions is null || sessions.Count == 0)
+        {
+            errors["sessions"] = ["At least one session is required."];
+            return errors;
+        }
+
+        if (sessions.Count > MaxBulkSessions)
+        {
+            errors["sessions"] = [$"Cannot generate more than {MaxBulkSessions} sessions at once."];
+            return errors;
+        }
+
+        var totalMinutes = (long)Math.Floor((eventEndsAtUtc - eventStartsAtUtc).TotalMinutes);
+        if (totalMinutes < sessions.Count)
+        {
+            errors["sessions"] = [$"Event duration must be at least {sessions.Count} minute(s) to create {sessions.Count} session(s)."];
+            return errors;
+        }
+
+        var validRanges = new List<(int Index, DateTimeOffset Start, DateTimeOffset End, string Title)>();
+        for (var i = 0; i < sessions.Count; i++)
+        {
+            var item = sessions[i];
+            if (item is null)
+            {
+                errors[$"sessions[{i}]"] = ["Session entry is required."];
+                continue;
+            }
+
+            var itemErrors = ValidateSession(item, eventStartsAtUtc, eventEndsAtUtc);
+            foreach (var (key, messages) in itemErrors)
+            {
+                errors[$"sessions[{i}].{key}"] = messages;
+            }
+
+            if (itemErrors.Count == 0 && item.StartsAtUtc.HasValue && item.EndsAtUtc.HasValue)
+            {
+                validRanges.Add((i, item.StartsAtUtc.Value, item.EndsAtUtc.Value, item.Title?.Trim() ?? $"Session {i + 1}"));
+            }
+        }
+
+        var overlapErrors = ValidateNoOverlaps(validRanges.Select(r => (r.Start.UtcDateTime, r.End.UtcDateTime, r.Title)).ToList());
+        if (overlapErrors.Count > 0)
+        {
+            MergeErrors(errors, overlapErrors);
+        }
+
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> ValidateNoOverlaps(
+        IReadOnlyList<(DateTime StartsAtUtc, DateTime EndsAtUtc, string Title)> sessions)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (sessions.Count < 2)
+            return errors;
+
+        var ordered = sessions
+            .OrderBy(s => s.StartsAtUtc)
+            .ThenBy(s => s.EndsAtUtc)
+            .ToList();
+
+        var issues = new List<string>();
+        for (var i = 1; i < ordered.Count; i++)
+        {
+            var prev = ordered[i - 1];
+            var curr = ordered[i];
+            if (prev.EndsAtUtc > curr.StartsAtUtc)
+            {
+                issues.Add($"Sessions '{prev.Title}' and '{curr.Title}' overlap.");
+            }
+        }
+
+        if (issues.Count > 0)
+            errors["overlap"] = issues.ToArray();
 
         return errors;
     }
