@@ -1,4 +1,4 @@
-<section class="calculator-page" [attr.aria-label]="t('module.trading-calculator.name')">
+﻿<section class="calculator-page" [attr.aria-label]="t('module.trading-calculator.name')">
   <div class="calculator-help">
     <span>{{ t('tradingCalculator.help') }}</span>
     @if (embed(); as target) {
@@ -8,44 +8,21 @@
     }
   </div>
 
-  <p class="sr-only" aria-live="polite">
-    {{ showTimeout() ? t('tradingCalculator.timeout') + '. ' + t('tradingCalculator.timeoutDetail') : '' }}
-  </p>
-
-  <div class="calculator-card" [attr.aria-busy]="isLoading()">
-    @if (embed(); as target) {
-      @for (generation of frames(); track generation) {
-        <iframe
-          class="calculator-frame"
-          [class.calculator-frame--blocked]="showTimeout()"
-          [src]="target.trustedUrl"
-          [attr.title]="t('tradingCalculator.frameTitle')"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-          allow="clipboard-write; fullscreen"
-          referrerpolicy="strict-origin-when-cross-origin"
-          (load)="onFrameLoad()">
-        </iframe>
-      }
-
-      @if (isLoading()) {
-        <div class="calculator-skeleton" [attr.aria-label]="t('tradingCalculator.loading')">
-          <app-skeleton height="100%" radius="16px" />
-        </div>
-      }
-
-      @if (showTimeout()) {
-        <div class="calculator-fallback">
-          <p class="calculator-fallback__title">{{ t('tradingCalculator.timeout') }}</p>
-          <p class="calculator-fallback__detail">{{ t('tradingCalculator.timeoutDetail') }}</p>
-          <div class="calculator-fallback__actions">
-            <button type="button" class="calculator-button calculator-button--secondary" (click)="retry()">
-              {{ t('tradingCalculator.retry') }}
-            </button>
-          </div>
-        </div>
-      }
-    } @else {
-      <p class="calculator-error">{{ t('tradingCalculator.invalid') }}</p>
-    }
-  </div>
+  <app-embed-frame
+    class="calculator-frame-host"
+    [url]="embed()?.url ?? null"
+    [trustedUrl]="embed()?.trustedUrl ?? null"
+    [title]="t('tradingCalculator.frameTitle')"
+    [sandbox]="'allow-scripts allow-same-origin allow-forms allow-popups'"
+    [allow]="'clipboard-write; fullscreen'"
+    [referrerPolicy]="'strict-origin-when-cross-origin'"
+    [timeoutMs]="8000"
+    [loadingLabel]="t('tradingCalculator.loading')"
+    [timeoutMessage]="t('tradingCalculator.timeout')"
+    [timeoutDetail]="t('tradingCalculator.timeoutDetail')"
+    [retryLabel]="t('tradingCalculator.retry')"
+    [unavailableLabel]="t('tradingCalculator.invalid')"
+    [notConfiguredLabel]="t('tradingCalculator.invalid')"
+    [reloadToken]="reloadToken()">
+  </app-embed-frame>
 </section>

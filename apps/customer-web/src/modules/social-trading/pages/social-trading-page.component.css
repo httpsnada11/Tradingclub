@@ -1,0 +1,42 @@
+﻿:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.social-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: calc(var(--space-6) + 24px) 30px var(--space-3);
+}
+
+.social-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.social-frame-host {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 768px) {
+  .social-page {
+    height: auto;
+    padding-inline: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+
+  .social-frame-host {
+    flex: none;
+    min-height: max(520px, 70dvh);
+  }
+}

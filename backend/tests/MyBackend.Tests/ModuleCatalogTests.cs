@@ -1,4 +1,4 @@
-using MyBackend.Modules;
+﻿using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.News;
 using MyBackend.Modules.Dashboard;

@@ -1,4 +1,4 @@
-import { DomSanitizer } from '@angular/platform-browser';
+﻿import { DomSanitizer } from '@angular/platform-browser';
 import { APP_CONFIG, AppConfig } from '../../../shared/config/app-config';
 import { TradingCalculatorEmbedService } from './trading-calculator-embed.service';
 
