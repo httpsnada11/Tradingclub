@@ -1,7 +1,8 @@
 ﻿using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
-using MyBackend.Modules.News;
 using MyBackend.Modules.Dashboard;
+using MyBackend.Modules.Events;
+using MyBackend.Modules.News;
 using MyBackend.Shared.Modules;
 using Xunit;
 
@@ -101,6 +102,6 @@ public class ModuleCatalogTests
     }
 
     private static ModuleRegistry CreateRegistry() =>
-        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, NewsModule.Manifest }
+        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
             .Concat(ScaffoldModuleCatalog.Manifests));
 }

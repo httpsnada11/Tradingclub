@@ -21,7 +21,6 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("loyalty", "/loyalty", "module.loyalty.name", "module.loyalty.description", "gift", ModuleLayout.AppShell, 10, Permissions: new[] { "loyalty.access" }),
         new ModuleManifest("quant", "/quant", "module.quant.name", "module.quant.description", "sigma", ModuleLayout.AppShellImmersive, 11),
         new ModuleManifest("zoom", "/zoom", "module.zoom.name", "module.zoom.description", "video", ModuleLayout.AppShell, 12),
-        new ModuleManifest("events", "/events", "module.events.name", "module.events.description", "ticket", ModuleLayout.AppShell, 13),
         new ModuleManifest("social-trading", "/social-trading", "module.social-trading.name", "module.social-trading.description", "share", ModuleLayout.AppShellImmersive, 14),
         new ModuleManifest("tradingview", "/tradingview", "module.tradingview.name", "module.tradingview.description", "chart", ModuleLayout.AppShellImmersive, 16),
         new ModuleManifest("market-analysis", "/market-analysis", "module.market-analysis.name", "module.market-analysis.description", "trending-up", ModuleLayout.AppShell, 17),

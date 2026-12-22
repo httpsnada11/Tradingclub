@@ -15,6 +15,7 @@ using MyBackend.Data;
 using MyBackend.Modules;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
+using MyBackend.Modules.Events;
 using MyBackend.Modules.News;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
@@ -52,7 +53,7 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
         builder.Services.AddNewsModule(_config);
         builder.Services.AddDashboardModule();
         builder.Services.AddSingleton(new ModuleRegistry(
-            new[] { DashboardModule.Manifest, CalendarModule.Manifest, NewsModule.Manifest }
+            new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
                 .Concat(ScaffoldModuleCatalog.Manifests)));
 
         _app = builder.Build();
