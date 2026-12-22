@@ -1,0 +1,41 @@
+﻿<div class="embed-card calculator-card" [attr.aria-busy]="isLoading()">
+  <span class="sr-only" aria-live="polite">{{ showTimeout() ? timeoutMessage() + (timeoutDetail() ? '. ' + timeoutDetail() : '') : '' }}</span>
+  @if (hasFrame()) {
+    @for (key of frameKeys(); track key) {
+      <iframe
+        #frameEl
+        class="embed-frame calculator-frame"
+        [class.embed-frame--blocked]="showTimeout()"
+        [class.calculator-frame--blocked]="showTimeout()"
+        [src]="trustedUrl()!"
+        [attr.title]="title()"
+        referrerpolicy="strict-origin-when-cross-origin"
+        (load)="onFrameLoad()">
+      </iframe>
+    }
+
+    @if (isLoading()) {
+      <div class="embed-overlay calculator-skeleton" [attr.aria-label]="loadingLabel()">
+        <app-skeleton height="100%" radius="16px" />
+      </div>
+    }
+
+    @if (showTimeout()) {
+      <div class="embed-fallback calculator-fallback" role="status">
+        <p class="embed-fallback__title calculator-fallback__title">{{ timeoutMessage() }}</p>
+        @if (timeoutDetail()) {
+          <p class="embed-fallback__detail calculator-fallback__detail">{{ timeoutDetail() }}</p>
+        }
+        <div class="embed-fallback__actions calculator-fallback__actions">
+          <button type="button" class="embed-button embed-button--secondary calculator-button calculator-button--secondary" (click)="retry()">
+            {{ retryLabel() }}
+          </button>
+        </div>
+      </div>
+    }
+  } @else if (notConfigured()) {
+    <p class="embed-message">{{ notConfiguredLabel() }}</p>
+  } @else {
+    <p class="embed-message embed-message--error calculator-error">{{ unavailableLabel() }}</p>
+  }
+</div>
