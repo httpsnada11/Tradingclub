@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+﻿import { InjectionToken } from '@angular/core';
 import type { LanguageCode } from '../i18n/languages';
 
 export interface FooterLink {
@@ -14,6 +14,10 @@ export interface AppConfig {
   disclaimerUrl: string;
   footerLinks: FooterLink[];
   calculator: {
+    embedUrl: string;
+    allowedHosts: readonly string[];
+  };
+  socialTrading: {
     embedUrl: string;
     allowedHosts: readonly string[];
   };
@@ -34,8 +38,13 @@ export const APP_CONFIG: AppConfig = {
     embedUrl: 'https://calc.tradequo.com',
     allowedHosts: ['calc.tradequo.com'],
   },
+  socialTrading: {
+    embedUrl: 'https://copy.mymaamarkets.com/external/copy-trading/leaderboard',
+    allowedHosts: ['copy.mymaamarkets.com'],
+  },
   featureFlags: {
-    'Calculator:SupportsDarkTheme': false,
+    'Calculator:SupportsDarkTheme': true,
+    'SocialTrading:SupportsLightTheme': true,
   },
 };
 

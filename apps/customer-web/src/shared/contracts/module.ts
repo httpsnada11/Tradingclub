@@ -11,6 +11,8 @@ export interface ModuleManifest {
   icon: IconName;
   layout: ModuleLayout;
   order: number;
+  fullBleed?: boolean;
+  hideFooter?: boolean;
   entitlement?: string;
   permissions?: readonly string[];
   enabled: boolean;

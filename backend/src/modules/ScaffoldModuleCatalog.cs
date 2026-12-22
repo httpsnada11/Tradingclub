@@ -21,7 +21,7 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("loyalty", "/loyalty", "module.loyalty.name", "module.loyalty.description", "gift", ModuleLayout.AppShell, 10, Permissions: new[] { "loyalty.access" }),
         new ModuleManifest("quant", "/quant", "module.quant.name", "module.quant.description", "sigma", ModuleLayout.AppShellImmersive, 11),
         new ModuleManifest("zoom", "/zoom", "module.zoom.name", "module.zoom.description", "video", ModuleLayout.AppShell, 12),
-        new ModuleManifest("social-trading", "/social-trading", "module.social-trading.name", "module.social-trading.description", "share", ModuleLayout.AppShell, 14),
+        new ModuleManifest("social-trading", "/social-trading", "module.social-trading.name", "module.social-trading.description", "share", ModuleLayout.AppShellImmersive, 14),
         new ModuleManifest("tradingview", "/tradingview", "module.tradingview.name", "module.tradingview.description", "chart", ModuleLayout.AppShellImmersive, 16),
         new ModuleManifest("market-analysis", "/market-analysis", "module.market-analysis.name", "module.market-analysis.description", "trending-up", ModuleLayout.AppShell, 17),
         new ModuleManifest("academy", "/academy", "module.academy.name", "module.academy.description", "graduation-cap", ModuleLayout.AppShell, 18),
@@ -31,3 +31,4 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("strategies-scanners", "/strategies-scanners", "module.strategies-scanners.name", "module.strategies-scanners.description", "radar", ModuleLayout.AppShell, 22),
     };
 }
+

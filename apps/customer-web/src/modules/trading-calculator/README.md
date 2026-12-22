@@ -10,7 +10,7 @@ The embed origin comes from `APP_CONFIG` in
 
 - `calculator.embedUrl`: `https://calc.tradequo.com`
 - `calculator.allowedHosts`: `calc.tradequo.com`
-- `featureFlags['Calculator:SupportsDarkTheme']`: `false`
+- `featureFlags['Calculator:SupportsDarkTheme']`: `true`
 
 The URL builder clears existing query/hash values and adds exactly two
 parameters: `theme` and `locale`. Theme values are whitelisted to `light` and

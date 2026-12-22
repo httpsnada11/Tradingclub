@@ -1,6 +1,7 @@
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+﻿import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Inject, Injectable } from '@angular/core';
 import { AppConfig, APP_CONFIG_TOKEN } from '../../../shared/config/app-config';
+import { buildSafeExternalUrl } from '../../../shared/utils/safe-external-url';
 
 export type CalculatorEmbedTheme = 'light' | 'dark';
 
@@ -34,25 +35,18 @@ export class TradingCalculatorEmbedService {
   }
 
   buildUrl(theme: string, language: string): string | null {
-    let url: URL;
-    try {
-      url = new URL(this.config.calculator.embedUrl);
-    } catch {
-      return null;
-    }
-
-    url.search = '';
-    url.hash = '';
-
     const resolvedTheme =
       this.darkThemeSupported && this.normalizeTheme(theme) === 'dark' ? 'dark' : 'light';
     const resolvedLocale = this.normalizeLocale(language);
 
-    url.searchParams.set('theme', resolvedTheme);
-    url.searchParams.set('locale', resolvedLocale);
-
-    if (!this.isValid(url)) return null;
-    return url.toString();
+    return buildSafeExternalUrl({
+      baseUrl: this.config.calculator.embedUrl,
+      allowedHosts: this.config.calculator.allowedHosts,
+      params: {
+        theme: resolvedTheme,
+        locale: resolvedLocale,
+      },
+    });
   }
 
   private normalizeTheme(theme: string): CalculatorEmbedTheme {
@@ -61,15 +55,5 @@ export class TradingCalculatorEmbedService {
 
   private normalizeLocale(language: string): string {
     return SUPPORTED_LOCALES.find((locale) => locale === language) ?? 'en';
-  }
-
-  private isValid(url: URL): boolean {
-    if (url.protocol !== 'https:') return false;
-    if (url.username || url.password) return false;
-
-    const hostname = url.hostname.toLowerCase();
-    return this.config.calculator.allowedHosts.some(
-      (allowed) => allowed.toLowerCase() === hostname,
-    );
   }
 }
