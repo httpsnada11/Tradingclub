@@ -91,7 +91,7 @@ export class EventsFacade {
     });
   }
 
-  cancelRegistration(eventId: string, onSuccess?: () => void): void {
+  cancelRegistration(eventId: string, onSuccess?: () => void, onError?: (msg: string) => void): void {
     this.registrationState.update((s) => ({ ...s, status: 'loading', error: null }));
     this.api.cancelMyRegistration(eventId).subscribe({
       next: () => {
@@ -99,11 +99,13 @@ export class EventsFacade {
         onSuccess?.();
       },
       error: (err) => {
+        const msg = this.extractError(err, 'Cancellation failed.');
         this.registrationState.update((s) => ({
           ...s,
           status: 'error',
-          error: this.extractError(err, 'Cancellation failed.'),
+          error: msg,
         }));
+        onError?.(msg);
       },
     });
   }

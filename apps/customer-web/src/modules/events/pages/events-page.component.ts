@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  ViewChild,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EventsFacade } from '../hooks/events.facade';
 import { DeliveryMode, EventListItemDto, EventType } from '../types/events.types';
@@ -27,35 +39,45 @@ import {
       </header>
 
       @if (facade.listState().status === 'loading') {
-        <div class="state-box">Loading events...</div>
+        <div class="state-box" role="status" aria-live="polite">Loading events...</div>
       } @else if (facade.listState().status === 'error') {
-        <div class="state-box error">{{ facade.listState().error }}</div>
+        <div class="state-box error" role="alert">{{ facade.listState().error }}</div>
       } @else if (facade.listState().status === 'empty') {
         <div class="state-box">No upcoming events available right now.</div>
       } @else {
         <div class="filters-bar">
-          <input
-            type="text"
-            placeholder="Search events by title..."
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-          />
-          <select [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
-            <option value="">All Types</option>
-            <option value="webinar">Webinar</option>
-            <option value="live">Live</option>
-            <option value="meetup">Meetup</option>
-          </select>
-          <select [ngModel]="modeFilter()" (ngModelChange)="modeFilter.set($event)">
-            <option value="">All Modes</option>
-            <option value="online">Online</option>
-            <option value="offline">Offline</option>
-            <option value="hybrid">Hybrid</option>
-          </select>
+          <label class="filter-field" for="customer-events-search">
+            <span class="filter-label">Search</span>
+            <input
+              id="customer-events-search"
+              type="text"
+              placeholder="Search events by title..."
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+            />
+          </label>
+          <label class="filter-field" for="customer-events-type">
+            <span class="filter-label">Type</span>
+            <select id="customer-events-type" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+              <option value="">All Types</option>
+              <option value="webinar">Webinar</option>
+              <option value="live">Live</option>
+              <option value="meetup">Meetup</option>
+            </select>
+          </label>
+          <label class="filter-field" for="customer-events-mode">
+            <span class="filter-label">Mode</span>
+            <select id="customer-events-mode" [ngModel]="modeFilter()" (ngModelChange)="modeFilter.set($event)">
+              <option value="">All Modes</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </label>
           @if (searchQuery() || typeFilter() || modeFilter()) {
             <button type="button" class="btn-secondary" (click)="clearFilters()">Clear all</button>
           }
-          <span class="result-count">{{ filteredEvents().length }} result(s)</span>
+          <span class="result-count" role="status" aria-live="polite">{{ filteredEvents().length }} result(s)</span>
         </div>
 
         @if (filteredEvents().length === 0) {
@@ -71,8 +93,8 @@ import {
                 (click)="selectEvent(ev)"
               >
                 <div class="card-top">
-                  <span class="pill">{{ ev.eventType }}</span>
-                  <span class="pill muted">{{ ev.deliveryMode }}</span>
+                  <span class="pill info">{{ ev.eventType }}</span>
+                  <span class="pill neutral">{{ ev.deliveryMode }}</span>
                   <span class="seats">
                     @if (ev.availableSeats === null) {
                       Unlimited seats
@@ -93,15 +115,15 @@ import {
             @if (!selectedSlug()) {
               <div class="state-box">Select an event to view details and register.</div>
             } @else if (facade.detailState().status === 'loading') {
-              <div class="state-box">Loading event details...</div>
+              <div class="state-box" role="status" aria-live="polite">Loading event details...</div>
             } @else if (facade.detailState().status === 'error') {
-              <div class="state-box error">{{ facade.detailState().error }}</div>
+              <div class="state-box error" role="alert">{{ facade.detailState().error }}</div>
             } @else if (facade.selectedEvent(); as detail) {
               <div class="detail-card">
                 <div class="card-top">
-                  <span class="pill">{{ detail.eventType }}</span>
-                  <span class="pill muted">{{ detail.deliveryMode }}</span>
-                  <span class="pill">{{ detail.status }}</span>
+                  <span class="pill info">{{ detail.eventType }}</span>
+                  <span class="pill neutral">{{ detail.deliveryMode }}</span>
+                  <span [class]="getStatusBadgeClass(detail.status)">{{ detail.status }}</span>
                 </div>
 
                 <h2>{{ detail.title }}</h2>
@@ -163,12 +185,12 @@ import {
                   </label>
                 }
 
-                @if (facade.registrationState().status === 'error') {
-                  <div class="state-box error">{{ facade.registrationState().error }}</div>
+                @if (facade.registrationState().status === 'error' && !showCancelModal()) {
+                  <div class="state-box error" role="alert">{{ facade.registrationState().error }}</div>
                 }
 
                 @if (detail.myRegistration?.status === 'registered') {
-                  <div class="reg-box">
+                  <div class="reg-box" role="status" aria-live="polite">
                     <div class="reg-info">
                       <span>Status: <strong>Registered</strong></span>
                       @if (getJoinUrl(detail); as joinUrl) {
@@ -183,7 +205,7 @@ import {
                       type="button"
                       class="btn-danger"
                       [disabled]="facade.registrationState().status === 'loading'"
-                      (click)="showCancelModal.set(true)"
+                      (click)="openCancelModal($event)"
                     >
                       Cancel Registration
                     </button>
@@ -220,24 +242,42 @@ import {
       }
 
       @if (showCancelModal() && facade.selectedEvent(); as detail) {
-        <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
+        <div
+          class="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+          aria-describedby="cancel-modal-desc"
+          [attr.aria-busy]="facade.registrationState().status === 'loading'"
+          tabindex="-1"
+        >
           <div class="modal-card">
             <h3 id="cancel-modal-title">Cancel Registration?</h3>
-            <p class="modal-body">
+            <p id="cancel-modal-desc" class="modal-body">
               You are about to cancel your registration for <strong>{{ detail.title }}</strong>.
               Your seat will be released, and <strong>re-registration is not available</strong> once cancelled.
             </p>
+            @if (cancelModalError()) {
+              <div class="state-box error modal-error" role="alert">{{ cancelModalError() }}</div>
+            }
             <div class="modal-actions">
-              <button type="button" class="btn-secondary" (click)="showCancelModal.set(false)">
+              <button
+                #keepRegBtn
+                type="button"
+                class="btn-secondary"
+                [disabled]="facade.registrationState().status === 'loading'"
+                (click)="closeCancelModal()"
+              >
                 Keep Registration
               </button>
               <button
+                #confirmCancelBtn
                 type="button"
                 class="btn-danger"
                 [disabled]="facade.registrationState().status === 'loading'"
-                (click)="onCancel(detail.id, detail.slug); showCancelModal.set(false)"
+                (click)="onCancel(detail.id, detail.slug)"
               >
-                Confirm Cancellation
+                {{ facade.registrationState().status === 'loading' ? 'Cancelling...' : 'Confirm Cancellation' }}
               </button>
             </div>
           </div>
@@ -246,59 +286,97 @@ import {
     </div>
   `,
   styles: [`
-    .events-page { padding: 24px; max-width: 1200px; margin: 0 auto; }
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .page-header h1 { margin: 0; font-size: 22px; }
-    .subtitle { margin: 4px 0 0; font-size: 13px; opacity: 0.7; }
-    .events-layout { display: grid; grid-template-columns: 1fr; gap: 20px; }
-    .filters-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .events-page { padding: var(--space-6, 24px); max-width: 1200px; margin: 0 auto; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3, 12px); flex-wrap: wrap; margin-bottom: var(--space-5, 20px); }
+    .page-header h1 { margin: 0; font-size: 22px; color: var(--text-primary); }
+    .subtitle { margin: var(--space-1, 4px) 0 0; font-size: 13px; color: var(--text-secondary); }
+    .events-layout { display: grid; grid-template-columns: 1fr; gap: var(--space-5, 20px); }
+    .filters-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: var(--space-4, 16px); }
+    .filter-field { display: flex; flex-direction: column; gap: var(--space-1, 4px); }
+    .filter-field:first-child { flex: 1; min-width: 180px; }
+    .filter-label { font-size: var(--font-xs, 11px); color: var(--text-secondary); }
     .filters-bar input, .filters-bar select {
-      background: var(--surface-card, #141622); color: inherit; border: 1px solid var(--border-subtle, #262a40);
-      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+      background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs, 6px); padding: var(--space-2, 8px) var(--space-3, 12px); font-size: 13px;
     }
-    .filters-bar input { flex: 1; min-width: 180px; }
-    .result-count { margin-left: auto; font-size: 12px; opacity: 0.7; }
+    .filters-bar input:hover:not(:disabled), .filters-bar select:hover:not(:disabled) { border-color: var(--text-secondary); }
+    .filters-bar input::placeholder { color: var(--text-secondary); opacity: 0.78; }
+    .modal-error { margin-bottom: 14px; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .result-count { margin-left: auto; font-size: 12px; color: var(--text-secondary); }
     @media (min-width: 900px) { .events-layout { grid-template-columns: 1fr 1.2fr; } }
-    .events-list { display: flex; flex-direction: column; gap: 12px; }
-    .event-card { text-align: left; background: var(--surface-card, #141622); border: 1px solid var(--border-subtle, #262a40); border-radius: 10px; padding: 16px; cursor: pointer; color: inherit; }
-    .event-card.selected { border-color: #38bdf8; }
-    .event-card h3 { margin: 8px 0 4px; font-size: 15px; }
-    .card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .seats { margin-left: auto; font-size: 12px; opacity: 0.8; }
-    .meta { font-size: 12px; opacity: 0.7; }
-    .detail-card { background: var(--surface-card, #141622); border: 1px solid var(--border-subtle, #262a40); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
-    .detail-card h2 { margin: 0; font-size: 18px; }
-    .desc { margin: 0; font-size: 13px; opacity: 0.85; line-height: 1.5; }
-    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; font-size: 12px; }
-    .lbl { display: block; opacity: 0.6; margin-bottom: 2px; }
-    .sessions h4 { margin: 0 0 8px; font-size: 13px; }
-    .session-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.03); margin-bottom: 6px; cursor: pointer; }
-    .consent-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-    .reg-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px; border-radius: 8px; background: rgba(52, 211, 153, 0.1); }
-    .reg-info { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .join-link { text-decoration: none; font-size: 12px; padding: 7px 12px; }
-    .state-box { padding: 16px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 13px; }
-    .state-box.error { background: rgba(244, 63, 94, 0.12); color: #fda4af; }
-    .pill { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
-    .pill.muted { background: rgba(255,255,255,0.08); color: inherit; }
-    .btn-primary { padding: 10px 16px; border-radius: 8px; border: none; background: #7c5cff; color: #fff; font-weight: 600; cursor: pointer; }
-    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-secondary { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-subtle, #262a40); background: transparent; color: inherit; cursor: pointer; }
-    .btn-danger { padding: 8px 14px; border-radius: 8px; border: none; background: #e11d48; color: #fff; font-weight: 600; cursor: pointer; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-    .modal-card { max-width: 420px; width: 100%; background: var(--surface-card, #141622); border: 1px solid var(--border-subtle, #262a40); border-radius: 12px; padding: 20px; }
-    .modal-card h3 { margin: 0 0 8px; font-size: 16px; }
-    .modal-body { margin: 0 0 18px; font-size: 13px; line-height: 1.5; opacity: 0.85; }
+    .events-list { display: flex; flex-direction: column; gap: var(--space-3, 12px); }
+    .event-card { text-align: left; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 12px); padding: var(--space-4, 16px); cursor: pointer; color: var(--text-primary); }
+    .event-card:hover { border-color: var(--accent); background: var(--bg-elevated); }
+    .event-card.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface)); }
+    .event-card h3 { margin: var(--space-2, 8px) 0 var(--space-1, 4px); font-size: 15px; color: var(--text-primary); }
+    .card-top { display: flex; align-items: center; gap: var(--space-2, 8px); flex-wrap: wrap; }
+    .seats { margin-left: auto; font-size: 12px; color: var(--text-secondary); }
+    .meta { font-size: 12px; color: var(--text-secondary); }
+    .detail-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 12px); padding: var(--space-5, 20px); display: flex; flex-direction: column; gap: 14px; color: var(--text-primary); }
+    .detail-card h2 { margin: 0; font-size: 18px; color: var(--text-primary); }
+    .desc { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3, 12px); font-size: 12px; }
+    .lbl { display: block; color: var(--text-secondary); margin-bottom: 2px; }
+    .sessions h4 { margin: 0 0 var(--space-2, 8px); font-size: 13px; color: var(--text-primary); }
+    .session-row { display: flex; align-items: center; gap: 10px; padding: var(--space-2, 8px); border-radius: var(--radius-sm, 8px); background: var(--bg-elevated); border: 1px solid var(--border-subtle); margin-bottom: 6px; cursor: pointer; }
+    .session-row:hover { border-color: var(--accent); }
+    .consent-row { display: flex; align-items: center; gap: var(--space-2, 8px); font-size: 13px; color: var(--text-primary); cursor: pointer; }
+    .reg-box { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3, 12px); flex-wrap: wrap; padding: var(--space-3, 12px); border-radius: var(--radius-sm, 8px); background: color-mix(in srgb, var(--success) 12%, transparent); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); color: var(--text-primary); }
+    .reg-info { display: flex; align-items: center; gap: var(--space-3, 12px); flex-wrap: wrap; }
+    .join-link { text-decoration: none; font-size: 12px; padding: 7px var(--space-3, 12px); }
+    .state-box { padding: var(--space-4, 16px); border-radius: var(--radius-sm, 8px); background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-primary); font-size: 13px; }
+    .state-box.error { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
+    .pill { display: inline-flex; align-items: center; padding: 2px var(--space-2, 8px); border-radius: var(--radius-xs, 6px); font-size: var(--font-xs, 11px); font-weight: 600; white-space: nowrap; border: 1px solid var(--border-subtle); color: var(--text-secondary); background: color-mix(in srgb, var(--text-secondary) 12%, transparent); }
+    .pill.info { background: color-mix(in srgb, var(--info) 12%, transparent); border-color: color-mix(in srgb, var(--info) 40%, transparent); color: var(--info); }
+    .pill.success { background: color-mix(in srgb, var(--success) 12%, transparent); border-color: color-mix(in srgb, var(--success) 40%, transparent); color: var(--success); }
+    .pill.warning { background: color-mix(in srgb, var(--warning) 12%, transparent); border-color: color-mix(in srgb, var(--warning) 40%, transparent); color: var(--warning); }
+    .pill.danger { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
+    .pill.neutral, .pill.muted { background: color-mix(in srgb, var(--text-secondary) 12%, transparent); border-color: color-mix(in srgb, var(--text-secondary) 35%, transparent); color: var(--text-secondary); }
+    .btn-primary { padding: 10px var(--space-4, 16px); border-radius: var(--radius-xs, 6px); border: 1px solid transparent; background: var(--accent); color: var(--bg-primary); font-weight: 600; cursor: pointer; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { padding: var(--space-2, 8px) 14px; border-radius: var(--radius-xs, 6px); border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); font-weight: 600; cursor: pointer; }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-surface); border-color: var(--accent); }
+    .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-danger { padding: var(--space-2, 8px) 14px; border-radius: var(--radius-xs, 6px); border: 1px solid transparent; background: var(--danger); color: var(--bg-primary); font-weight: 600; cursor: pointer; }
+    .btn-danger:hover:not(:disabled) { filter: brightness(1.06); }
+    .btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }
+    .modal-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg-primary) 78%, transparent); display: flex; align-items: center; justify-content: center; padding: var(--space-4, 16px); z-index: 50; }
+    .modal-card { max-width: 420px; width: 100%; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 12px); padding: var(--space-5, 20px); color: var(--text-primary); }
+    .modal-card h3 { margin: 0 0 var(--space-2, 8px); font-size: 16px; color: var(--text-primary); }
+    .modal-body { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
   `],
 })
 export class EventsPageComponent implements OnInit {
   readonly facade = inject(EventsFacade);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   readonly formatEventDateTime = formatEventDateTime;
   readonly formatEventTimeRange = formatEventTimeRange;
 
+  getStatusBadgeClass(status: string | null | undefined): string {
+    switch ((status || '').toLowerCase()) {
+      case 'published':
+      case 'registered':
+        return 'pill success';
+      case 'cancelled':
+        return 'pill danger';
+      case 'completed':
+        return 'pill info';
+      default:
+        return 'pill neutral';
+    }
+  }
+
   readonly selectedSlug = signal<string | null>(null);
   readonly showCancelModal = signal(false);
+  readonly cancelModalError = signal<string | null>(null);
+  private lastCancelTrigger: HTMLElement | null = null;
+  private documentKeydownListener: ((ev: KeyboardEvent) => void) | null = null;
+  @ViewChild('keepRegBtn') keepRegBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('confirmCancelBtn') confirmCancelBtn?: ElementRef<HTMLButtonElement>;
   readonly searchQuery = signal('');
   readonly typeFilter = signal<EventType | ''>('');
   readonly modeFilter = signal<DeliveryMode | ''>('');
@@ -344,6 +422,7 @@ export class EventsPageComponent implements OnInit {
   recordingConsent = false;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.removeCancelKeydownListener());
     this.facade.loadEvents();
   }
 
@@ -368,10 +447,102 @@ export class EventsPageComponent implements OnInit {
     );
   }
 
+  openCancelModal(ev?: Event): void {
+    this.cancelModalError.set(null);
+    this.lastCancelTrigger =
+      (ev?.currentTarget as HTMLElement) ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    this.showCancelModal.set(true);
+    this.attachCancelKeydownListener();
+    afterNextRender(
+      () => {
+        if (this.showCancelModal()) {
+          this.keepRegBtn?.nativeElement.focus();
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  closeCancelModal(force = false): void {
+    if (!force && this.facade.registrationState().status === 'loading') return;
+    this.showCancelModal.set(false);
+    this.cancelModalError.set(null);
+    this.removeCancelKeydownListener();
+    const trigger = this.lastCancelTrigger;
+    this.lastCancelTrigger = null;
+    if (trigger?.isConnected) {
+      if (trigger instanceof HTMLButtonElement && trigger.disabled) {
+        afterNextRender(
+          () => {
+            if (trigger.isConnected && !trigger.disabled) trigger.focus();
+          },
+          { injector: this.injector }
+        );
+      } else {
+        trigger.focus();
+      }
+    }
+  }
+
+  private attachCancelKeydownListener(): void {
+    if (this.documentKeydownListener) return;
+    this.documentKeydownListener = (ev: KeyboardEvent) => this.onCancelModalKeydown(ev);
+    document.addEventListener('keydown', this.documentKeydownListener);
+  }
+
+  private removeCancelKeydownListener(): void {
+    if (!this.documentKeydownListener) return;
+    document.removeEventListener('keydown', this.documentKeydownListener);
+    this.documentKeydownListener = null;
+  }
+
+  onCancelModalKeydown(ev: KeyboardEvent): void {
+    if (!this.showCancelModal()) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      this.closeCancelModal();
+      return;
+    }
+    if (ev.key !== 'Tab') return;
+
+    const focusable = [
+      this.keepRegBtn?.nativeElement,
+      this.confirmCancelBtn?.nativeElement,
+    ].filter((el): el is HTMLButtonElement => !!el && !el.disabled);
+    if (focusable.length === 0) {
+      ev.preventDefault();
+      return;
+    }
+    const active = document.activeElement as HTMLElement | null;
+    const idx = active ? focusable.indexOf(active as HTMLButtonElement) : -1;
+    const nextIdx = ev.shiftKey
+      ? idx <= 0
+        ? focusable.length - 1
+        : idx - 1
+      : idx === -1 || idx >= focusable.length - 1
+        ? 0
+        : idx + 1;
+    ev.preventDefault();
+    focusable[nextIdx].focus();
+  }
+
   onCancel(eventId: string, slug: string): void {
-    this.facade.cancelRegistration(eventId, () => {
-      this.facade.loadEventBySlug(slug);
-      this.facade.loadEvents();
-    });
+    if (this.facade.registrationState().status === 'loading') return;
+    this.cancelModalError.set(null);
+    this.facade.cancelRegistration(
+      eventId,
+      () => {
+        this.closeCancelModal(true);
+        this.facade.loadEventBySlug(slug);
+        this.facade.loadEvents();
+      },
+      (msg) => {
+        this.cancelModalError.set(msg);
+        setTimeout(() => {
+          if (this.showCancelModal()) this.keepRegBtn?.nativeElement.focus();
+        }, 0);
+      }
+    );
   }
 }
