@@ -6,6 +6,7 @@ namespace MyBackend.Modules.Calendar.Api.Ingest;
 public static class CalendarIngestRateLimit
 {
     public const string PolicyName = "calendar-ingest";
+    public const string HealthPolicyName = "calendar-health";
 
     public static IServiceCollection AddCalendarIngestRateLimiter(
         this IServiceCollection services,
@@ -24,6 +25,17 @@ public static class CalendarIngestRateLimit
                     {
                         PermitLimit = permitLimit,
                         Window = window,
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }));
+
+            limiter.AddPolicy(HealthPolicyName, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true,
                     }));

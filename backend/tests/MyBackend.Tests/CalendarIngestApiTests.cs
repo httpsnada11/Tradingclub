@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -249,7 +249,7 @@ public sealed class CalendarIngestApiTests : IAsyncLifetime
     [Fact]
     public async Task Empty_batch_records_status_and_oversized_batch_is_rejected()
     {
-        var response = await PostBatchAsync(new { lastChangeId = 99, events = Array.Empty<object>() }, apiKey: ApiKey);
+        var response = await PostBatchAsync(new { lastChangeId = 99, events = Array.Empty<object>(), terminalConnected = true }, apiKey: ApiKey);
         response.EnsureSuccessStatusCode();
 
         using var statusRequest = new HttpRequestMessage(HttpMethod.Get, "/api/calendar/status");
@@ -260,6 +260,76 @@ public sealed class CalendarIngestApiTests : IAsyncLifetime
         using var status = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
         Assert.NotEqual(JsonValueKind.Null, status.RootElement.GetProperty("lastReceivedUtc").ValueKind);
         Assert.False(status.RootElement.GetProperty("stale").GetBoolean());
+
+        var settings = new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "TradingClub",
+            ["Jwt:Audience"] = "TradingClubWeb",
+            ["Jwt:Key"] = "TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM_123456",
+            ["Calendar:Provider"] = CalendarOptions.MetaQuotesProvider,
+            ["Calendar:StaleAfterMinutes"] = "15",
+            ["Calendar:Ingest:ApiKey"] = ApiKey,
+            ["Calendar:Ingest:ApiKeyHeader"] = "X-Calendar-Api-Key",
+        };
+        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(_databaseName));
+        builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseInMemoryDatabase(_databaseName));
+        builder.Services.AddPlatformShared(config);
+        builder.Services.AddCalendarModule(config);
+        var app2 = builder.Build();
+        app2.UseRouting();
+        app2.UseRateLimiter();
+        app2.UseAuthentication();
+        app2.UseMiddleware<AuthMiddleware>();
+        app2.UseMiddleware<CalendarIngestPreflightMiddleware>();
+        app2.UseAuthorization();
+        app2.MapCalendarModule();
+        await app2.StartAsync();
+        using var client2 = app2.GetTestClient();
+        using var statusReq2 = new HttpRequestMessage(HttpMethod.Get, "/api/calendar/status");
+        statusReq2.Headers.TryAddWithoutValidation("Authorization", $"Bearer {CreateToken()}");
+        var statusResp2 = await client2.SendAsync(statusReq2);
+        statusResp2.EnsureSuccessStatusCode();
+        using var status2 = JsonDocument.Parse(await statusResp2.Content.ReadAsStringAsync());
+        Assert.NotEqual(JsonValueKind.Null, status2.RootElement.GetProperty("lastReceivedUtc").ValueKind);
+        Assert.False(status2.RootElement.GetProperty("stale").GetBoolean());
+        await app2.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Calendar_health_is_anonymous_minimal_and_stale_when_disconnected()
+    {
+        var noReceipt = await _client.GetAsync("/api/calendar/health");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, noReceipt.StatusCode);
+        using (var doc = JsonDocument.Parse(await noReceipt.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("MetaQuotes", doc.RootElement.GetProperty("provider").GetString());
+            Assert.True(doc.RootElement.GetProperty("stale").GetBoolean());
+            Assert.False(doc.RootElement.TryGetProperty("lastReceivedUtc", out _));
+            Assert.False(doc.RootElement.TryGetProperty("lastChangeId", out _));
+        }
+
+        var ok = await PostBatchAsync(new { lastChangeId = 1, terminalConnected = true, events = Array.Empty<object>() }, apiKey: ApiKey);
+        ok.EnsureSuccessStatusCode();
+        var fresh = await _client.GetAsync("/api/calendar/health");
+        Assert.Equal(HttpStatusCode.OK, fresh.StatusCode);
+        using (var doc = JsonDocument.Parse(await fresh.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("MetaQuotes", doc.RootElement.GetProperty("provider").GetString());
+            Assert.False(doc.RootElement.GetProperty("stale").GetBoolean());
+        }
+
+        var disconnected = await PostBatchAsync(new { lastChangeId = 2, terminalConnected = false, events = Array.Empty<object>() }, apiKey: ApiKey);
+        disconnected.EnsureSuccessStatusCode();
+        var staleResp = await _client.GetAsync("/api/calendar/health");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, staleResp.StatusCode);
+        using (var doc = JsonDocument.Parse(await staleResp.Content.ReadAsStringAsync()))
+        {
+            Assert.True(doc.RootElement.GetProperty("stale").GetBoolean());
+        }
     }
 
     [Fact]

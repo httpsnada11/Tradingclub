@@ -30,5 +30,6 @@ public sealed class CalendarIngestStateRecord
     public int Id { get; set; }
     public DateTime? LastReceivedUtc { get; set; }
     public long? LastChangeId { get; set; }
+    public bool? TerminalConnected { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 }

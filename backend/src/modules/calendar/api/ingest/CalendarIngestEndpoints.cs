@@ -63,7 +63,7 @@ public static class CalendarIngestEndpoints
             .Select(item => item.ToInput(request.LastChangeId))
             .ToList();
 
-        var result = await ingest.IngestAsync(inputs, request.LastChangeId, cancellationToken);
+        var result = await ingest.IngestAsync(inputs, request.LastChangeId, request.TerminalConnected, cancellationToken);
         return Results.Ok(CalendarIngestResponse.From(result));
     }
 

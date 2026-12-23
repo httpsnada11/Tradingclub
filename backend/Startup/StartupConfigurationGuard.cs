@@ -21,7 +21,6 @@ public static class StartupConfigurationGuard
     private static readonly string[] RequiredSettings =
     [
         "ConnectionStrings:DefaultConnection",
-        "Calendar:Ingest:ApiKey",
         "News:Finnhub:ApiKey"
     ];
 
@@ -55,6 +54,42 @@ public static class StartupConfigurationGuard
             if (string.IsNullOrWhiteSpace(configuration[setting]))
             {
                 errors.Add($"{setting} is required but is empty.");
+            }
+        }
+
+        var calendarProvider = configuration["Calendar:Provider"]?.Trim();
+        if (string.Equals(calendarProvider, "MetaQuotes", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(configuration["Calendar:Ingest:ApiKey"]))
+            {
+                errors.Add("Calendar:Ingest:ApiKey is required when Calendar:Provider is MetaQuotes.");
+            }
+
+            var serverTimeZone = configuration["Calendar:ServerTimeZone"]?.Trim();
+            if (string.IsNullOrWhiteSpace(serverTimeZone))
+            {
+                errors.Add("Calendar:ServerTimeZone is required when Calendar:Provider is MetaQuotes (no DST rule is assumed).");
+            }
+            else
+            {
+                try
+                {
+                    ResolveTimeZone(serverTimeZone);
+                }
+                catch (TimeZoneNotFoundException)
+                {
+                    errors.Add("Calendar:ServerTimeZone must be a valid IANA or Windows time zone ID.");
+                }
+                catch (InvalidTimeZoneException)
+                {
+                    errors.Add("Calendar:ServerTimeZone must be a valid IANA or Windows time zone ID.");
+                }
+            }
+
+            var shiftRaw = configuration["Calendar:ServerTimeZoneShiftHours"]?.Trim();
+            if (string.IsNullOrWhiteSpace(shiftRaw) || !int.TryParse(shiftRaw, out var shiftHours) || shiftHours < -14 || shiftHours > 14)
+            {
+                errors.Add("Calendar:ServerTimeZoneShiftHours is required when Calendar:Provider is MetaQuotes and must be an integer between -14 and 14.");
             }
         }
 
@@ -106,5 +141,23 @@ public static class StartupConfigurationGuard
         }
 
         return settings;
+    }
+
+    public static TimeZoneInfo ResolveTimeZone(string value)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(value);
+        }
+        catch (TimeZoneNotFoundException) when (OperatingSystem.IsWindows()
+            && TimeZoneInfo.TryConvertIanaIdToWindowsId(value, out var windowsId))
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(windowsId);
+        }
+        catch (TimeZoneNotFoundException) when (!OperatingSystem.IsWindows()
+            && TimeZoneInfo.TryConvertWindowsIdToIanaId(value, out var ianaId))
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(ianaId);
+        }
     }
 }

@@ -14,7 +14,19 @@ public sealed class CalendarOptions
     public string Provider { get; set; } = MockProvider;
 
     /// <summary>Data is reported stale when the last accepted ingest is older than this.</summary>
-    public int StaleAfterMinutes { get; set; } = 180;
+    public int StaleAfterMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// IANA/Windows timezone ID used as the base rule for broker server event times.
+    /// Required in Production/Staging when Provider is MetaQuotes. No default is assumed.
+    /// </summary>
+    public string ServerTimeZone { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Fixed whole-hour shift applied on top of ServerTimeZone local time to model the broker server clock.
+    /// Example: America/New_York + 7 hours. Required in Production/Staging when Provider is MetaQuotes.
+    /// </summary>
+    public int? ServerTimeZoneShiftHours { get; set; }
 
     public CalendarIngestOptions Ingest { get; set; } = new();
 }
