@@ -85,6 +85,12 @@ public static class StartupConfigurationGuard
                     errors.Add("Calendar:ServerTimeZone must be a valid IANA or Windows time zone ID.");
                 }
             }
+
+            var shiftRaw = configuration["Calendar:ServerTimeZoneShiftHours"]?.Trim();
+            if (string.IsNullOrWhiteSpace(shiftRaw) || !int.TryParse(shiftRaw, out var shiftHours) || shiftHours < -14 || shiftHours > 14)
+            {
+                errors.Add("Calendar:ServerTimeZoneShiftHours is required when Calendar:Provider is MetaQuotes and must be an integer between -14 and 14.");
+            }
         }
 
         var connectionString = configuration["ConnectionStrings:DefaultConnection"];

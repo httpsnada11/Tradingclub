@@ -12,13 +12,15 @@ Set via environment variables / secret store (never commit real values):
 - `Calendar__Provider=MetaQuotes`
 - `Calendar__Ingest__ApiKey=<long random secret>` (required in Production/Staging when provider is MetaQuotes)
 - `Calendar__Ingest__ApiKeyHeader=X-Calendar-Api-Key` (or custom; must match MT5 input)
-- `Calendar__ServerTimeZone=<IANA/Windows timezone ID for broker server>` (required in Production/Staging when provider is MetaQuotes; no default assumed)
+- `Calendar__ServerTimeZone=America/New_York` (base DST rule; required in Production/Staging when provider is MetaQuotes; no default assumed)
+- `Calendar__ServerTimeZoneShiftHours=7` (fixed whole-hour shift applied on top of base timezone local time; required in Production/Staging when provider is MetaQuotes; no default assumed)
 - `Calendar__StaleAfterMinutes=15` (default; configurable)
 - `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `SeedAdmin__Password`, `News__Finnhub__ApiKey` as required by startup guard
 
 Startup guard behavior:
 - Production/Staging: fails startup with a clear message when `Calendar:Provider` is `MetaQuotes` and `Calendar:Ingest:ApiKey` is missing/empty.
 - Production/Staging: fails startup when `Calendar:Provider` is `MetaQuotes` and `Calendar:ServerTimeZone` is missing/invalid.
+- Production/Staging: fails startup when `Calendar:Provider` is `MetaQuotes` and `Calendar:ServerTimeZoneShiftHours` is missing/invalid (integer -14..14).
 - The key value is never logged/printed by the guard.
 - Existing placeholder/connection/JWT/seed checks remain enforced.
 
@@ -77,32 +79,31 @@ Meaning:
 - `terminalConnected=false` means MT5 terminal reported no broker connection; status becomes stale even if heartbeats arrive.
 - Missing `terminalConnected` (older bridge) keeps backward-compatible behavior: freshness based on receipt age only.
 
-## DST / broker server-time conversion (Option B, partially blocked)
-Problem (real): the bridge previously derived UTC using the *current* server offset (`TimeTradeServer()-TimeGMT()`) at send time. Broker server DST changes mean event-time offset can differ from send-time offset.
+## DST / broker server-time conversion
+Broker-observed rule (operator-provided): server follows US DST dates, with **UTC+2 in winter** and **UTC+3 in summer**, switching when the US does. Last observed change: UTC+3 -> UTC+2 on 2026-11-01.
 
-Example:
-- Broker server is UTC+2 in winter and UTC+3 in summer (example only, NOT assumed).
-- Event scheduled at server local `2026-07-10 10:00:00` (summer, true offset +3) => correct UTC `07:00:00Z`.
-- If ingested in winter while bridge computes current offset +2, naive conversion yields `08:00:00Z` (shifted +1 hour). Opposite direction happens for winter events ingested in summer. History sent across a DST transition can be shifted.
+Configured model:
+- `Calendar:ServerTimeZone = America/New_York` (base DST rule)
+- `Calendar:ServerTimeZoneShiftHours = 7` (fixed whole-hour shift)
+- Server clock is modeled as **America/New_York local wall time + 7 hours**.
+- This yields server UTC offsets **+7200** (NY EST, UTC-5 + 7h) in winter and **+10800** (NY EDT, UTC-4 + 7h) in summer, matching the observed broker behavior.
 
-Current implementation (safe plumbing, rule-configurable):
-- Bridge sends `startsAtServer` (raw server-local wall time), `serverGmtOffsetSecondsAtSend` (rounded to nearest 15 minutes to absorb PC clock drift), and still sends `startsAtUtc` for backward compatibility.
-- Backend converts `startsAtServer` -> UTC using configured `Calendar:ServerTimeZone` at the **event's own time** (DST rule). It also sanity-checks the sent offset against the rule offset at event time (1h tolerance).
-- If `startsAtServer` is provided but `Calendar:ServerTimeZone` is missing/invalid, ingest rejects the item and Production/Staging startup fails loudly (no silent fallback to current-offset behavior).
-- If `startsAtServer` is absent (older bridge payload), backend uses the provided `startsAtUtc` (legacy behavior).
+Conversion behavior:
+- Bridge sends `startsAtServer` (raw server-local wall time, no offset), `serverGmtOffsetSecondsAtSend` (rounded to nearest 15 minutes), and `startsAtUtc` for backward compatibility.
+- Backend converts `startsAtServer` to UTC by subtracting the fixed shift to get base America/New_York local time, then converting that base local time to UTC using the timezone rule at the event's own time.
+- Ambiguous or nonexistent local times are rejected clearly. With a +7h shift, ambiguous/skipped server-clock times are derived from the model (base NY transition + 7h), not from hardcoded New York clock times.
+- `serverGmtOffsetSecondsAtSend` sanity check expects exactly `+7200` or `+10800` per this model (for the event's computed offset).
+- If `startsAtServer` is provided but timezone/shift config is missing or invalid, ingest rejects the item and Production/Staging startup fails loudly (no silent fallback).
+- If `startsAtServer` is absent (older bridge payload), backend uses provided `startsAtUtc` (legacy behavior).
 
-How to find the real broker server DST rule (do NOT guess; UNVERIFIED by code):
-- Broker/server contract specification or symbol/calendar server-time docs (authoritative source).
-- Broker support confirmation (ask for "economic calendar / server timezone and DST rule").
-- Observe `TimeTradeServer()` vs UTC around known DST change dates on the live terminal.
-- Compare a few known UTC event times (official source) with MT5 terminal-displayed server times before/after DST.
-
-BLOCKED until operator provides:
-- The authoritative broker server timezone/DST rule source (URL/doc/ticket/support answer).
-- The exact timezone rule value to configure as `Calendar:ServerTimeZone` (IANA ID preferred, e.g. a region ID; Windows ID acceptable). 
-- Confirmation of DST transition dates/offsets for that broker (at least one winter and one summer example).
-
-Once provided: set `Calendar:ServerTimeZone` in env/secret config, deploy, restart backend, then restart bridge so it sends `startsAtServer` fields. Do not hardcode broker rules in code.
+Examples (model):
+- 2026-03-08 08:30:00 server (before US spring forward; NY 01:30 EST) => UTC+2 => 2026-03-08 06:30:00Z.
+- 2026-03-08 09:30:00 server (NY 02:30 nonexistent) => rejected.
+- 2026-03-08 10:30:00 server (NY 03:30 EDT) => UTC+3 => 2026-03-08 07:30:00Z.
+- 2026-03-15 15:00:00 server (between US and EU DST changes) => UTC+3 => 2026-03-15 12:00:00Z.
+- 2026-10-28 15:00:00 server (after EU fallback, before US fallback) => UTC+3 => 2026-10-28 12:00:00Z.
+- 2026-11-01 08:30:00 server (NY 01:30 ambiguous fall-back hour) => rejected.
+- 2026-11-01 09:30:00 server (NY 02:30 EST) => UTC+2 => 2026-11-01 07:30:00Z.
 
 ## Security / secrets
 - Never commit `Calendar:Ingest:ApiKey` or real secrets. Use env vars / secret store / .NET user-secrets.

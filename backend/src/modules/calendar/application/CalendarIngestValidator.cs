@@ -199,6 +199,12 @@ public static class CalendarIngestValidator
             return false;
         }
 
+        if (options.ServerTimeZoneShiftHours is null || options.ServerTimeZoneShiftHours < -14 || options.ServerTimeZoneShiftHours > 14)
+        {
+            error = "server time conversion requires Calendar:ServerTimeZoneShiftHours to be configured.";
+            return false;
+        }
+
         if (input.ServerGmtOffsetSecondsAtSend is null)
         {
             error = "serverGmtOffsetSecondsAtSend is required when startsAtServer is provided.";
@@ -233,29 +239,47 @@ public static class CalendarIngestValidator
             return false;
         }
 
-        if (tz.IsInvalidTime(serverUnspecified) || tz.IsAmbiguousTime(serverUnspecified))
+        var shift = TimeSpan.FromHours(options.ServerTimeZoneShiftHours.Value);
+        DateTime baseLocal;
+        try
         {
-            error = "startsAtServer is ambiguous or invalid for Calendar:ServerTimeZone.";
+            baseLocal = serverUnspecified.Subtract(shift);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            error = "startsAtServer is outside the supported range.";
+            return false;
+        }
+
+        if (tz.IsInvalidTime(baseLocal))
+        {
+            error = "startsAtServer is a nonexistent local time for the configured server-time model.";
+            return false;
+        }
+
+        if (tz.IsAmbiguousTime(baseLocal))
+        {
+            error = "startsAtServer is an ambiguous local time for the configured server-time model.";
             return false;
         }
 
         DateTime utc;
         try
         {
-            // Interpret the wall-clock server time in the configured broker timezone (DST rule) at the event's own time.
-            utc = TimeZoneInfo.ConvertTimeToUtc(serverUnspecified, tz);
+            // Model: server clock = base timezone local time + fixed shift. Convert using base rule at event time.
+            utc = TimeZoneInfo.ConvertTimeToUtc(baseLocal, tz);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidTimeZoneException)
         {
-            error = "startsAtServer could not be converted using Calendar:ServerTimeZone.";
+            error = "startsAtServer could not be converted using the configured server-time model.";
             return false;
         }
 
-        // Sanity check: supplied offset-at-send should be close to the configured rule offset at event time.
-        var ruleOffsetSeconds = (int)tz.GetUtcOffset(serverUnspecified).TotalSeconds;
-        if (Math.Abs(ruleOffsetSeconds - offsetSeconds) > 3600)
+        // Sanity check: supplied offset-at-send must match the model offset at event time (+7200/+10800 for US DST base+7).
+        var expectedOffsetSeconds = (int)(tz.GetUtcOffset(baseLocal) + shift).TotalSeconds;
+        if (expectedOffsetSeconds != offsetSeconds)
         {
-            error = "serverGmtOffsetSecondsAtSend is inconsistent with Calendar:ServerTimeZone at event time.";
+            error = "serverGmtOffsetSecondsAtSend is inconsistent with the configured server-time model at event time.";
             return false;
         }
 

@@ -265,32 +265,18 @@ public sealed class CalendarIngestTests
     public async Task StartsAtServer_uses_configured_timezone_rule_test_rule_only()
     {
         // TEST RULE ONLY (not a broker rule): Windows "Eastern Standard Time" observes US DST.
-        // Winter->summer: 2026-03-08 01:30 local is EST (UTC-5) => 06:30Z.
-        // Summer: 2026-03-08 03:30 local is EDT (UTC-4) => 07:30Z.
-        // Summer->winter: 2026-11-01 01:30 local is ambiguous; validator must reject.
         using var db = NewDbContext();
         var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = new CalendarIngestService(store, new InProcessEventBus(), new FixedTimeProvider(Now),
             Options.Create(new CalendarOptions
             {
                 ServerTimeZone = "Eastern Standard Time",
+                ServerTimeZoneShiftHours = 0,
                 Ingest = new CalendarIngestOptions { PastWindowDays = 4000, FutureWindowDays = 4000 }
             }));
 
-        var winter = await service.IngestAsync([Input() with
-        {
-            SourceValueId = 10,
-            StartsAtUtc = default,
-            StartsAtServer = "2026-03-08T01:30:00",
-            ServerGmtOffsetSecondsAtSend = -5 * 3600
-        }], 1, true, CancellationToken.None);
-        var summer = await service.IngestAsync([Input() with
-        {
-            SourceValueId = 11,
-            StartsAtUtc = default,
-            StartsAtServer = "2026-03-08T03:30:00",
-            ServerGmtOffsetSecondsAtSend = -4 * 3600
-        }], 2, true, CancellationToken.None);
+        var winter = await service.IngestAsync([Input() with { SourceValueId = 10, StartsAtUtc = default, StartsAtServer = "2026-03-08T01:30:00", ServerGmtOffsetSecondsAtSend = -5 * 3600 }], 1, true, CancellationToken.None);
+        var summer = await service.IngestAsync([Input() with { SourceValueId = 11, StartsAtUtc = default, StartsAtServer = "2026-03-08T03:30:00", ServerGmtOffsetSecondsAtSend = -4 * 3600 }], 2, true, CancellationToken.None);
 
         Assert.Equal(1, winter.Inserted);
         Assert.Equal(1, summer.Inserted);
@@ -298,14 +284,56 @@ public sealed class CalendarIngestTests
         Assert.Equal(new DateTimeOffset(2026, 3, 8, 6, 30, 0, TimeSpan.Zero), rows[0].StartsAtUtc);
         Assert.Equal(new DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero), rows[1].StartsAtUtc);
 
-        var ambiguous = await service.IngestAsync([Input() with
-        {
-            SourceValueId = 12,
-            StartsAtUtc = default,
-            StartsAtServer = "2026-11-01T01:30:00",
-            ServerGmtOffsetSecondsAtSend = -4 * 3600
-        }], 3, true, CancellationToken.None);
+        var ambiguous = await service.IngestAsync([Input() with { SourceValueId = 12, StartsAtUtc = default, StartsAtServer = "2026-11-01T01:30:00", ServerGmtOffsetSecondsAtSend = -4 * 3600 }], 3, true, CancellationToken.None);
         Assert.Equal(1, ambiguous.Rejected);
+    }
+
+    [Fact]
+    public async Task Broker_server_model_us_dst_plus_7_hours_handles_real_transitions()
+    {
+        // Broker model (user-provided): server clock = America/New_York local + fixed 7h.
+        // Winter UTC+2, summer UTC+3, switches when US does (observed change UTC+3->UTC+2 on 2026-11-01).
+        using var db = NewDbContext();
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
+        var service = new CalendarIngestService(store, new InProcessEventBus(), new FixedTimeProvider(Now),
+            Options.Create(new CalendarOptions
+            {
+                ServerTimeZone = "America/New_York",
+                ServerTimeZoneShiftHours = 7,
+                Ingest = new CalendarIngestOptions { PastWindowDays = 4000, FutureWindowDays = 4000 }
+            }));
+
+        // 2026-03-08 US spring forward: NY 01:30 EST (UTC-5) valid => server 08:30 UTC+2 => 06:30Z.
+        var beforeSpring = await service.IngestAsync([Input() with { SourceValueId = 100, StartsAtUtc = default, StartsAtServer = "2026-03-08T08:30:00", ServerGmtOffsetSecondsAtSend = 2 * 3600 }], 1, true, CancellationToken.None);
+        // NY 02:30 nonexistent => server 09:30 invalid.
+        var springNonexistent = await service.IngestAsync([Input() with { SourceValueId = 101, StartsAtUtc = default, StartsAtServer = "2026-03-08T09:30:00", ServerGmtOffsetSecondsAtSend = 2 * 3600 }], 2, true, CancellationToken.None);
+        // NY 03:30 EDT (UTC-4) valid => server 10:30 UTC+3 => 07:30Z.
+        var afterSpring = await service.IngestAsync([Input() with { SourceValueId = 102, StartsAtUtc = default, StartsAtServer = "2026-03-08T10:30:00", ServerGmtOffsetSecondsAtSend = 3 * 3600 }], 3, true, CancellationToken.None);
+
+        // 2026-03-15 is between US and EU DST dates => must still be summer offset UTC+3.
+        var betweenUsAndEu = await service.IngestAsync([Input() with { SourceValueId = 103, StartsAtUtc = default, StartsAtServer = "2026-03-15T15:00:00", ServerGmtOffsetSecondsAtSend = 3 * 3600 }], 4, true, CancellationToken.None);
+        // 2026-10-28 (before US fallback, after EU fallback) => must still be UTC+3 by US rule.
+        var beforeUsFallback = await service.IngestAsync([Input() with { SourceValueId = 104, StartsAtUtc = default, StartsAtServer = "2026-10-28T15:00:00", ServerGmtOffsetSecondsAtSend = 3 * 3600 }], 5, true, CancellationToken.None);
+
+        // 2026-11-01 US fall back: NY 01:30 ambiguous => server 08:30 ambiguous.
+        var fallAmbiguous = await service.IngestAsync([Input() with { SourceValueId = 105, StartsAtUtc = default, StartsAtServer = "2026-11-01T08:30:00", ServerGmtOffsetSecondsAtSend = 3 * 3600 }], 6, true, CancellationToken.None);
+        // NY 02:30 EST valid => server 09:30 UTC+2 => 07:30Z.
+        var afterFall = await service.IngestAsync([Input() with { SourceValueId = 106, StartsAtUtc = default, StartsAtServer = "2026-11-01T09:30:00", ServerGmtOffsetSecondsAtSend = 2 * 3600 }], 7, true, CancellationToken.None);
+
+        Assert.Equal(1, beforeSpring.Inserted);
+        Assert.Equal(1, springNonexistent.Rejected);
+        Assert.Equal(1, afterSpring.Inserted);
+        Assert.Equal(1, betweenUsAndEu.Inserted);
+        Assert.Equal(1, beforeUsFallback.Inserted);
+        Assert.Equal(1, fallAmbiguous.Rejected);
+        Assert.Equal(1, afterFall.Inserted);
+
+        var rows = (await store.GetAllAsync(CancellationToken.None)).OrderBy(x => x.SourceValueId).ToList();
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 6, 30, 0, TimeSpan.Zero), rows.Single(x => x.SourceValueId == 100).StartsAtUtc);
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero), rows.Single(x => x.SourceValueId == 102).StartsAtUtc);
+        Assert.Equal(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero), rows.Single(x => x.SourceValueId == 103).StartsAtUtc); // 15:00 server UTC+3
+        Assert.Equal(new DateTimeOffset(2026, 10, 28, 12, 0, 0, TimeSpan.Zero), rows.Single(x => x.SourceValueId == 104).StartsAtUtc); // 15:00 server UTC+3
+        Assert.Equal(new DateTimeOffset(2026, 11, 1, 7, 30, 0, TimeSpan.Zero), rows.Single(x => x.SourceValueId == 106).StartsAtUtc);
     }
 
     [Fact]

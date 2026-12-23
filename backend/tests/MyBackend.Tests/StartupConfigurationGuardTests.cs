@@ -303,10 +303,35 @@ public sealed class StartupConfigurationGuardTests
         Assert.DoesNotContain("Password=password", exception.Message);
     }
 
+    [Fact]
+    public void Production_rejects_missing_server_timezone_shift_when_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings.Remove("Calendar:ServerTimeZoneShiftHours");
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+
+        Assert.Contains("Calendar:ServerTimeZoneShiftHours", exception.Message);
+    }
+
+    [Fact]
+    public void Production_rejects_invalid_server_timezone_shift_when_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings["Calendar:ServerTimeZoneShiftHours"] = "abc";
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+
+        Assert.Contains("Calendar:ServerTimeZoneShiftHours", exception.Message);
+    }
+
     private static Dictionary<string, string?> ValidProductionSettings() => new()
     {
         ["Calendar:Provider"] = "MetaQuotes",
-        ["Calendar:ServerTimeZone"] = "UTC",
+        ["Calendar:ServerTimeZone"] = "America/New_York",
+        ["Calendar:ServerTimeZoneShiftHours"] = "7",
         ["News:Provider"] = "Finnhub",
         ["Calendar:Ingest:ApiKey"] = CalendarKey,
         ["News:Finnhub:ApiKey"] = FinnhubKey,
