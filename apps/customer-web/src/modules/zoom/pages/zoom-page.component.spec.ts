@@ -344,7 +344,7 @@ describe('ZoomPageComponent', () => {
     const card = root().querySelector<HTMLElement>('.live-card');
     expect(card).toBeTruthy();
     expect(card?.querySelector('.live-title')?.textContent?.trim()).toBe('Live mentoring');
-    expect(card?.querySelector('.live-meta')?.textContent).toContain('60 min');
+    expect(card?.querySelector('.live-meta')?.textContent).toContain('2h 0m');
     expect(card?.querySelector('.live-meta')?.textContent).toContain('Host: Coach Maria');
 
     const join = card?.querySelector<HTMLAnchorElement>('a.join-live');
@@ -421,7 +421,7 @@ describe('ZoomPageComponent', () => {
 
     expect(rows[0].querySelector('.session-time')?.textContent?.trim()).toBe('09:30 AM');
     expect(rows[0].querySelector('.session-title')?.textContent?.trim()).toBe('Live mentoring');
-    expect(rows[0].querySelector('.session-meta')?.textContent).toContain('60 min');
+    expect(rows[0].querySelector('.session-meta')?.textContent).toContain('2h 0m');
 
     const join = rows[0].querySelector<HTMLAnchorElement>('a.subtle-action');
     expect(join?.getAttribute('href')).toBe('https://zoom.us/j/123456');
@@ -448,7 +448,7 @@ describe('ZoomPageComponent', () => {
     expect(rows[0].querySelector('.session-title')?.textContent?.trim()).toBe(
       'Presentacion DHIS',
     );
-    expect(rows[0].querySelector('.session-meta')?.textContent).toContain('60 min');
+    expect(rows[0].querySelector('.session-meta')?.textContent).toContain('1h 0m');
     expect(rows[0].querySelector('.session-meta')?.textContent).toContain('Host: Ana');
 
     const register = rows[0].querySelector<HTMLAnchorElement>('a.subtle-action');
