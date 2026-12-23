@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218174456_AddEventSessionZoomMeetings";
+    public override string LastMigrationId => "20261223101115_AddJournalModule";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -506,6 +506,540 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AccountMode")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("account_mode");
+
+                b.Property<string>("Broker")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("broker");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("ExternalAccountId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("external_account_id");
+
+                b.Property<string>("KeyHash")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("key_hash");
+
+                b.Property<DateTime?>("LastSyncAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_sync_at_utc");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("platform");
+
+                b.Property<string>("Server")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("server");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("active")
+                    .HasColumnName("status");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("KeyHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_connected_accounts_key_hash")
+                    .HasFilter("\"key_hash\" IS NOT NULL");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_connected_accounts_user_id");
+
+                b.HasIndex("Platform", "Server", "ExternalAccountId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_connected_accounts_platform_server_external");
+
+                b.ToTable("connected_accounts");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalAttachmentRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("content_type");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("file_name");
+
+                b.Property<Guid>("JournalEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_entry_id");
+
+                b.Property<int>("SizeBytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("size_bytes");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("JournalEntryId")
+                    .HasDatabaseName("ix_journal_attachments_entry_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_journal_attachments_user_id");
+
+                b.ToTable("journal_attachments", t =>
+                    {
+                        t.HasCheckConstraint("CK_journal_attachments_size_bytes_positive", "\"size_bytes\" > 0");
+                    });
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("EntryKind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("entry_kind");
+
+                b.Property<DateTime?>("PeriodEndUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("period_end_utc");
+
+                b.Property<DateTime?>("PeriodStartUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("period_start_utc");
+
+                b.Property<short?>("Rating")
+                    .HasColumnType("smallint")
+                    .HasColumnName("rating");
+
+                b.Property<string>("ReviewPeriod")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("review_period");
+
+                b.Property<string>("Summary")
+                    .HasColumnType("text")
+                    .HasColumnName("summary");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "CreatedAtUtc")
+                    .IsDescending(false, true)
+                    .HasDatabaseName("ix_journal_entries_user_created_at");
+
+                b.ToTable("journal_entries", t =>
+                    {
+                        t.HasCheckConstraint("CK_journal_entries_rating_range", "\"rating\" IS NULL OR (\"rating\" >= 1 AND \"rating\" <= 5)");
+                    });
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTagRecord", b =>
+            {
+                b.Property<Guid>("JournalEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_entry_id");
+
+                b.Property<Guid>("TagId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tag_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.HasKey("JournalEntryId", "TagId");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_journal_entry_tags_tag_id");
+
+                b.ToTable("journal_entry_tags");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTradeRecord", b =>
+            {
+                b.Property<Guid>("JournalEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_entry_id");
+
+                b.Property<Guid>("TradeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("trade_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.HasKey("JournalEntryId", "TradeId");
+
+                b.HasIndex("TradeId")
+                    .HasDatabaseName("ix_journal_entry_trades_trade_id");
+
+                b.ToTable("journal_entry_trades");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalNoteRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<Guid>("JournalEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("journal_entry_id");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_journal_notes_user_id");
+
+                b.HasIndex("JournalEntryId", "CreatedAtUtc")
+                    .HasDatabaseName("ix_journal_notes_entry_created_at");
+
+                b.ToTable("journal_notes");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Color")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("color");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NormalizedName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("normalized_name");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "Kind", "NormalizedName")
+                    .IsUnique()
+                    .HasDatabaseName("ux_journal_tags_user_kind_normalized");
+
+                b.ToTable("journal_tags");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeFillRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal?>("Commission")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("commission");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("ExternalFillId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("external_fill_id");
+
+                b.Property<string>("FillKind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("fill_kind");
+
+                b.Property<DateTime>("FilledAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("filled_at_utc");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("price");
+
+                b.Property<string>("RawPayload")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("raw_payload");
+
+                b.Property<decimal?>("RealizedPnl")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("realized_pnl");
+
+                b.Property<decimal?>("Swap")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("swap");
+
+                b.Property<Guid>("TradeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("trade_id");
+
+                b.Property<decimal>("Volume")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TradeId", "ExternalFillId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_trade_fills_trade_external")
+                    .HasFilter("\"external_fill_id\" IS NOT NULL");
+
+                b.HasIndex("TradeId", "FilledAtUtc")
+                    .HasDatabaseName("ix_trade_fills_trade_filled_at");
+
+                b.ToTable("trade_fills");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal?>("ClosePrice")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("close_price");
+
+                b.Property<DateTime?>("ClosedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at_utc");
+
+                b.Property<decimal?>("Commission")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("commission");
+
+                b.Property<Guid?>("ConnectedAccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("connected_account_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("Currency")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("currency");
+
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at_utc");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("direction");
+
+                b.Property<string>("ExternalTradeId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("external_trade_id");
+
+                b.Property<decimal?>("OpenPrice")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("open_price");
+
+                b.Property<DateTime>("OpenedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at_utc");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("platform");
+
+                b.Property<string>("RawPayload")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("raw_payload");
+
+                b.Property<decimal?>("RealizedPnl")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("realized_pnl");
+
+                b.Property<int>("SchemaVersion")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("schema_version");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("source");
+
+                b.Property<decimal?>("Swap")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("swap");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("symbol");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("user_id");
+
+                b.Property<decimal>("Volume")
+                    .HasPrecision(20, 8)
+                    .HasColumnType("numeric(20,8)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ConnectedAccountId")
+                    .HasDatabaseName("ix_trades_connected_account_id");
+
+                b.HasIndex("ConnectedAccountId", "ExternalTradeId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_trades_connected_account_external");
+
+                b.HasIndex("UserId", "OpenedAtUtc")
+                    .IsDescending(false, true)
+                    .HasDatabaseName("ix_trades_user_opened_at")
+                    .HasFilter("\"deleted_at_utc\" IS NULL");
+
+                b.ToTable("trades");
+            });
 
         modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
             {
@@ -651,7 +1185,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("news_saved_items", "news");
             });
 
-
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
             {
                 b.HasOne("MyBackend.Models.User", null)
@@ -708,16 +1241,144 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EventSession");
             });
 
-        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
             {
-                b.Navigation("Registrations");
-
-                b.Navigation("Sessions");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_connected_accounts_users_user_id");
             });
 
-        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalAttachmentRecord", b =>
             {
-                b.Navigation("ZoomMeeting");
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", "JournalEntry")
+                    .WithMany("Attachments")
+                    .HasForeignKey("JournalEntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_attachments_journal_entries_journal_entry_id");
+
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_attachments_users_user_id");
+
+                b.Navigation("JournalEntry");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
+            {
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entries_users_user_id");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTagRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", "JournalEntry")
+                    .WithMany("EntryTags")
+                    .HasForeignKey("JournalEntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entry_tags_journal_entries_journal_entry_id");
+
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", "Tag")
+                    .WithMany("EntryTags")
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entry_tags_journal_tags_tag_id");
+
+                b.Navigation("JournalEntry");
+
+                b.Navigation("Tag");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTradeRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", "JournalEntry")
+                    .WithMany("TradeLinks")
+                    .HasForeignKey("JournalEntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entry_trades_journal_entries_journal_entry_id");
+
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.TradeRecord", "Trade")
+                    .WithMany("EntryLinks")
+                    .HasForeignKey("TradeId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entry_trades_trades_trade_id");
+
+                b.Navigation("JournalEntry");
+
+                b.Navigation("Trade");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalNoteRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", "JournalEntry")
+                    .WithMany("Notes")
+                    .HasForeignKey("JournalEntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_notes_journal_entries_journal_entry_id");
+
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_notes_users_user_id");
+
+                b.Navigation("JournalEntry");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
+            {
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_tags_users_user_id");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeFillRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.TradeRecord", "Trade")
+                    .WithMany("Fills")
+                    .HasForeignKey("TradeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_trade_fills_trades_trade_id");
+
+                b.Navigation("Trade");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", "ConnectedAccount")
+                    .WithMany("Trades")
+                    .HasForeignKey("ConnectedAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("FK_trades_connected_accounts_connected_account_id");
+
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_trades_users_user_id");
+
+                b.Navigation("ConnectedAccount");
             });
 
         modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
@@ -740,6 +1401,46 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("NewsItem");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+            {
+                b.Navigation("Registrations");
+
+                b.Navigation("Sessions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+            {
+                b.Navigation("ZoomMeeting");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
+            {
+                b.Navigation("Trades");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
+            {
+                b.Navigation("Attachments");
+
+                b.Navigation("EntryTags");
+
+                b.Navigation("Notes");
+
+                b.Navigation("TradeLinks");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
+            {
+                b.Navigation("EntryTags");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
+            {
+                b.Navigation("EntryLinks");
+
+                b.Navigation("Fills");
             });
 #pragma warning restore 612, 618
     }
