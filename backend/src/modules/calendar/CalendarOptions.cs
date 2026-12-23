@@ -14,7 +14,13 @@ public sealed class CalendarOptions
     public string Provider { get; set; } = MockProvider;
 
     /// <summary>Data is reported stale when the last accepted ingest is older than this.</summary>
-    public int StaleAfterMinutes { get; set; } = 180;
+    public int StaleAfterMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// IANA/Windows timezone ID used to convert broker server event times to UTC.
+    /// Required in Production/Staging when Provider is MetaQuotes. No default is assumed.
+    /// </summary>
+    public string ServerTimeZone { get; set; } = string.Empty;
 
     public CalendarIngestOptions Ingest { get; set; } = new();
 }

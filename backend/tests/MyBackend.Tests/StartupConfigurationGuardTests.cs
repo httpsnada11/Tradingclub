@@ -84,6 +84,55 @@ public sealed class StartupConfigurationGuardTests
             () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
 
         Assert.Contains("Calendar:Ingest:ApiKey", exception.Message);
+        Assert.Contains("MetaQuotes", exception.Message);
+        Assert.DoesNotContain(CalendarKey, exception.Message);
+    }
+
+    [Fact]
+    public void Production_rejects_missing_calendar_ingest_api_key_when_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings.Remove("Calendar:Ingest:ApiKey");
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+
+        Assert.Contains("Calendar:Ingest:ApiKey", exception.Message);
+    }
+
+    [Fact]
+    public void Production_allows_missing_calendar_ingest_api_key_when_not_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings["Calendar:Provider"] = "SomeOtherProvider";
+        settings.Remove("Calendar:Ingest:ApiKey");
+        settings.Remove("Calendar:ServerTimeZone");
+
+        StartupConfigurationGuard.Validate(Config(settings), Env("Production"));
+    }
+
+    [Fact]
+    public void Production_rejects_missing_server_timezone_when_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings.Remove("Calendar:ServerTimeZone");
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+
+        Assert.Contains("Calendar:ServerTimeZone", exception.Message);
+    }
+
+    [Fact]
+    public void Production_rejects_invalid_server_timezone_when_metaquotes()
+    {
+        var settings = ValidProductionSettings();
+        settings["Calendar:ServerTimeZone"] = "Not/A-Real-Timezone";
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+
+        Assert.Contains("Calendar:ServerTimeZone", exception.Message);
     }
 
     [Fact]
@@ -257,6 +306,7 @@ public sealed class StartupConfigurationGuardTests
     private static Dictionary<string, string?> ValidProductionSettings() => new()
     {
         ["Calendar:Provider"] = "MetaQuotes",
+        ["Calendar:ServerTimeZone"] = "UTC",
         ["News:Provider"] = "Finnhub",
         ["Calendar:Ingest:ApiKey"] = CalendarKey,
         ["News:Finnhub:ApiKey"] = FinnhubKey,

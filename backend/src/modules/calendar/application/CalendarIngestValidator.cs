@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using MyBackend.Modules.Calendar.Domain;
+using MyBackend.Startup;
 
 namespace MyBackend.Modules.Calendar.Application;
 
@@ -21,9 +22,21 @@ public static class CalendarIngestValidator
         var messages = new List<string>();
         stored = null;
 
-        var startsAtUtc = input.StartsAtUtc == default
-            ? now
-            : input.StartsAtUtc.ToUniversalTime();
+        DateTimeOffset startsAtUtc = default;
+        var hasStartsAtServer = !string.IsNullOrWhiteSpace(input.StartsAtServer);
+        if (hasStartsAtServer)
+        {
+            if (!TryResolveStartsAtUtcFromServerTime(input, options, out startsAtUtc, out var startsAtServerError))
+            {
+                messages.Add(startsAtServerError);
+            }
+        }
+        else
+        {
+            startsAtUtc = input.StartsAtUtc == default
+                ? now
+                : input.StartsAtUtc.ToUniversalTime();
+        }
 
         if (input.SourceEventId <= 0)
         {
@@ -37,7 +50,7 @@ public static class CalendarIngestValidator
 
         var earliest = now.UtcDateTime.AddDays(-Math.Max(0, options.Ingest.PastWindowDays));
         var latest = now.UtcDateTime.AddDays(Math.Max(0, options.Ingest.FutureWindowDays));
-        if (input.StartsAtUtc == default || startsAtUtc.UtcDateTime < earliest || startsAtUtc.UtcDateTime > latest)
+        if ((input.StartsAtUtc == default && !hasStartsAtServer) || startsAtUtc == default || startsAtUtc.UtcDateTime < earliest || startsAtUtc.UtcDateTime > latest)
         {
             messages.Add("startsAtUtc is outside the accepted window.");
         }
@@ -171,6 +184,84 @@ public static class CalendarIngestValidator
         }
 
         return normalized;
+    }
+
+    private static bool TryResolveStartsAtUtcFromServerTime(
+        CalendarEventInput input,
+        CalendarOptions options,
+        out DateTimeOffset startsAtUtc,
+        out string error)
+    {
+        startsAtUtc = default;
+        if (string.IsNullOrWhiteSpace(options.ServerTimeZone))
+        {
+            error = "server time conversion requires Calendar:ServerTimeZone to be configured.";
+            return false;
+        }
+
+        if (input.ServerGmtOffsetSecondsAtSend is null)
+        {
+            error = "serverGmtOffsetSecondsAtSend is required when startsAtServer is provided.";
+            return false;
+        }
+
+        var offsetSeconds = input.ServerGmtOffsetSecondsAtSend.Value;
+        if (Math.Abs(offsetSeconds) > 18 * 3600 || offsetSeconds % 900 != 0)
+        {
+            error = "serverGmtOffsetSecondsAtSend must be within +/-18 hours and aligned to 15 minutes.";
+            return false;
+        }
+
+        if (!DateTime.TryParse(input.StartsAtServer, CultureInfo.InvariantCulture,
+                DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.NoCurrentDateDefault,
+                out var parsed))
+        {
+            error = "startsAtServer must be a valid datetime.";
+            return false;
+        }
+
+        var serverUnspecified = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
+
+        TimeZoneInfo tz;
+        try
+        {
+            tz = StartupConfigurationGuard.ResolveTimeZone(options.ServerTimeZone.Trim());
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            error = "Calendar:ServerTimeZone is not a valid time zone ID.";
+            return false;
+        }
+
+        if (tz.IsInvalidTime(serverUnspecified) || tz.IsAmbiguousTime(serverUnspecified))
+        {
+            error = "startsAtServer is ambiguous or invalid for Calendar:ServerTimeZone.";
+            return false;
+        }
+
+        DateTime utc;
+        try
+        {
+            // Interpret the wall-clock server time in the configured broker timezone (DST rule) at the event's own time.
+            utc = TimeZoneInfo.ConvertTimeToUtc(serverUnspecified, tz);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidTimeZoneException)
+        {
+            error = "startsAtServer could not be converted using Calendar:ServerTimeZone.";
+            return false;
+        }
+
+        // Sanity check: supplied offset-at-send should be close to the configured rule offset at event time.
+        var ruleOffsetSeconds = (int)tz.GetUtcOffset(serverUnspecified).TotalSeconds;
+        if (Math.Abs(ruleOffsetSeconds - offsetSeconds) > 3600)
+        {
+            error = "serverGmtOffsetSecondsAtSend is inconsistent with Calendar:ServerTimeZone at event time.";
+            return false;
+        }
+
+        startsAtUtc = new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+        error = string.Empty;
+        return true;
     }
 }
 

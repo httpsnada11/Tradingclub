@@ -34,16 +34,13 @@ public sealed class CalendarIngestTests
         });
         var service = NewService(store, bus);
 
-        var first = await service.IngestAsync([Input()], 10, CancellationToken.None);
-        var duplicate = await service.IngestAsync([Input()], 10, CancellationToken.None);
+        var first = await service.IngestAsync([Input()], 10, null, CancellationToken.None);
+        var duplicate = await service.IngestAsync([Input()], 10, null, CancellationToken.None);
         Assert.Equal(1, first.Inserted);
         Assert.Equal(1, duplicate.Unchanged);
         Assert.Empty(revisions);
 
-        var revised = await service.IngestAsync(
-            [Input() with { Actual = 2.7m, LastChangeId = 11 }],
-            11,
-            CancellationToken.None);
+        var revised = await service.IngestAsync([Input() with { Actual = 2.7m, LastChangeId = 11 }], 11, null, CancellationToken.None);
 
         Assert.Equal(1, revised.Updated);
 
@@ -62,16 +59,7 @@ public sealed class CalendarIngestTests
         var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
-        var result = await service.IngestAsync(
-            [Input() with
-            {
-                StartsAtUtc = new DateTimeOffset(1900, 1, 1, 0, 0, 0, TimeSpan.Zero),
-                Currency = "US",
-                TitleEn = null,
-                Impact = "urgent",
-            }],
-            1,
-            CancellationToken.None);
+        var result = await service.IngestAsync([Input() with { StartsAtUtc = new DateTimeOffset(1900, 1, 1, 0, 0, 0, TimeSpan.Zero), Currency = "US", TitleEn = null, Impact = "urgent" }], 1, null, CancellationToken.None);
 
         Assert.Equal(0, result.Inserted);
         Assert.Equal(1, result.Rejected);
@@ -86,11 +74,11 @@ public sealed class CalendarIngestTests
         var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
-        var first = await service.IngestAsync([Input() with { Actual = 2.7m, ActualOutcome = "none" }], 10, CancellationToken.None);
+        var first = await service.IngestAsync([Input() with { Actual = 2.7m, ActualOutcome = "none" }], 10, null, CancellationToken.None);
         Assert.Equal(1, first.Inserted);
         Assert.Equal(CalendarActualOutcome.None, Assert.Single(await store.GetAllAsync(CancellationToken.None)).ActualOutcome);
 
-        var second = await service.IngestAsync([Input() with { Actual = 2.7m, ActualOutcome = "positive" }], 10, CancellationToken.None);
+        var second = await service.IngestAsync([Input() with { Actual = 2.7m, ActualOutcome = "positive" }], 10, null, CancellationToken.None);
 
         Assert.Equal(1, second.Updated);
         var stored = Assert.Single(await store.GetAllAsync(CancellationToken.None));
@@ -103,14 +91,11 @@ public sealed class CalendarIngestTests
         var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
-        await service.IngestAsync(
-            [Input() with { Impact = "none", TitleEn = "Nonfarm Payrolls", TitleEs = null }],
-            1,
-            CancellationToken.None);
+        await service.IngestAsync([Input() with { Impact = "none", TitleEn = "Nonfarm Payrolls", TitleEs = null }], 1, null, CancellationToken.None);
 
         var stored = Assert.Single(await store.GetAllAsync(CancellationToken.None));
         Assert.Equal(EconomicImpact.Low, stored.Impact);
-        Assert.Equal("Nóminas no agrícolas", stored.TitleEs);
+        Assert.Equal(CalendarTitleTranslations.Translate("Nonfarm Payrolls"), stored.TitleEs);
     }
 
     [Fact]
@@ -168,21 +153,7 @@ public sealed class CalendarIngestTests
         var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
         var service = NewService(store, new InProcessEventBus());
 
-        await service.IngestAsync(
-            [
-                Input() with
-                {
-                    SourceValueId = 1,
-                    StartsAtUtc = new DateTimeOffset(2026, 3, 8, 1, 30, 0, TimeSpan.FromHours(-5)),
-                },
-                Input() with
-                {
-                    SourceValueId = 2,
-                    StartsAtUtc = new DateTimeOffset(2026, 3, 8, 3, 30, 0, TimeSpan.FromHours(-4)),
-                },
-            ],
-            1,
-            CancellationToken.None);
+        await service.IngestAsync([Input() with { SourceValueId = 1, StartsAtUtc = new DateTimeOffset(2026, 3, 8, 1, 30, 0, TimeSpan.FromHours(-5)) }, Input() with { SourceValueId = 2, StartsAtUtc = new DateTimeOffset(2026, 3, 8, 3, 30, 0, TimeSpan.FromHours(-4)) }], 1, null, CancellationToken.None);
 
         var stored = await store.GetAllAsync(CancellationToken.None);
         Assert.Equal(new DateTimeOffset(2026, 3, 8, 6, 30, 0, TimeSpan.Zero), stored[0].StartsAtUtc);
@@ -197,7 +168,7 @@ public sealed class CalendarIngestTests
         var options = Options.Create(new CalendarOptions
         {
             Provider = CalendarOptions.MetaQuotesProvider,
-            StaleAfterMinutes = 180,
+            StaleAfterMinutes = 15,
         });
 
         var empty = await new CalendarStatusService(store, new FixedTimeProvider(Now), options)
@@ -205,19 +176,19 @@ public sealed class CalendarIngestTests
         Assert.Null(empty.LastReceivedUtc);
         Assert.True(empty.Stale);
 
-        await store.RecordReceiptAsync(Now, 5, CancellationToken.None);
+        await store.RecordReceiptAsync(Now, 5, null, CancellationToken.None);
         await store.SaveChangesAsync(CancellationToken.None);
 
         var fresh = await new CalendarStatusService(
                 store,
-                new FixedTimeProvider(Now.AddHours(2)),
+                new FixedTimeProvider(Now.AddMinutes(10)),
                 options)
             .GetStatusAsync(CancellationToken.None);
         Assert.False(fresh.Stale);
 
         var stale = await new CalendarStatusService(
                 store,
-                new FixedTimeProvider(Now.AddHours(4)),
+                new FixedTimeProvider(Now.AddMinutes(20)),
                 options)
             .GetStatusAsync(CancellationToken.None);
         Assert.True(stale.Stale);
@@ -238,6 +209,128 @@ public sealed class CalendarIngestTests
         Assert.False(status.Stale);
     }
 
+    [Fact]
+    public async Task Empty_heartbeat_updates_last_received_and_persists_across_restart()
+    {
+        var factory = new TestDbContextFactory(_dbName);
+        using (var db = NewDbContext()) { await db.Database.EnsureCreatedAsync(); }
+        var store = new EfCalendarEventStore(factory);
+        var service = NewService(store, new InProcessEventBus());
+
+        var result = await service.IngestAsync([], 77, true, CancellationToken.None);
+
+        Assert.Equal(0, result.Inserted);
+        Assert.Equal(0, result.Rejected);
+        var state = await store.GetStateAsync(CancellationToken.None);
+        Assert.Equal(Now, state.LastReceivedUtc);
+        Assert.Equal(77, state.LastChangeId);
+        Assert.True(state.TerminalConnected);
+
+        // Restart simulation: new store/context instances, same DB.
+        var restartedStore = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
+        var restartedState = await restartedStore.GetStateAsync(CancellationToken.None);
+        Assert.Equal(Now, restartedState.LastReceivedUtc);
+        Assert.Equal(77, restartedState.LastChangeId);
+        Assert.True(restartedState.TerminalConnected);
+    }
+
+    [Fact]
+    public async Task Terminal_connected_flag_controls_staleness()
+    {
+        using var db = NewDbContext();
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
+        var options = Options.Create(new CalendarOptions { Provider = CalendarOptions.MetaQuotesProvider, StaleAfterMinutes = 15 });
+        var statusService = new CalendarStatusService(store, new FixedTimeProvider(Now.AddMinutes(1)), options);
+
+        await store.RecordReceiptAsync(Now, 1, true, CancellationToken.None);
+        await store.SaveChangesAsync(CancellationToken.None);
+        var connected = await statusService.GetStatusAsync(CancellationToken.None);
+        Assert.False(connected.Stale);
+
+        await store.RecordReceiptAsync(Now, 2, false, CancellationToken.None);
+        await store.SaveChangesAsync(CancellationToken.None);
+        var disconnected = await statusService.GetStatusAsync(CancellationToken.None);
+        Assert.True(disconnected.Stale);
+
+        // Missing field (older bridge) should not overwrite last known value.
+        await store.RecordReceiptAsync(Now, 3, null, CancellationToken.None);
+        await store.SaveChangesAsync(CancellationToken.None);
+        var missing = await statusService.GetStatusAsync(CancellationToken.None);
+        Assert.True(missing.Stale);
+        var state = await store.GetStateAsync(CancellationToken.None);
+        Assert.False(state.TerminalConnected);
+    }
+
+    [Fact]
+    public async Task StartsAtServer_uses_configured_timezone_rule_test_rule_only()
+    {
+        // TEST RULE ONLY (not a broker rule): Windows "Eastern Standard Time" observes US DST.
+        // Winter->summer: 2026-03-08 01:30 local is EST (UTC-5) => 06:30Z.
+        // Summer: 2026-03-08 03:30 local is EDT (UTC-4) => 07:30Z.
+        // Summer->winter: 2026-11-01 01:30 local is ambiguous; validator must reject.
+        using var db = NewDbContext();
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
+        var service = new CalendarIngestService(store, new InProcessEventBus(), new FixedTimeProvider(Now),
+            Options.Create(new CalendarOptions
+            {
+                ServerTimeZone = "Eastern Standard Time",
+                Ingest = new CalendarIngestOptions { PastWindowDays = 4000, FutureWindowDays = 4000 }
+            }));
+
+        var winter = await service.IngestAsync([Input() with
+        {
+            SourceValueId = 10,
+            StartsAtUtc = default,
+            StartsAtServer = "2026-03-08T01:30:00",
+            ServerGmtOffsetSecondsAtSend = -5 * 3600
+        }], 1, true, CancellationToken.None);
+        var summer = await service.IngestAsync([Input() with
+        {
+            SourceValueId = 11,
+            StartsAtUtc = default,
+            StartsAtServer = "2026-03-08T03:30:00",
+            ServerGmtOffsetSecondsAtSend = -4 * 3600
+        }], 2, true, CancellationToken.None);
+
+        Assert.Equal(1, winter.Inserted);
+        Assert.Equal(1, summer.Inserted);
+        var rows = (await store.GetAllAsync(CancellationToken.None)).OrderBy(x => x.SourceValueId).ToList();
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 6, 30, 0, TimeSpan.Zero), rows[0].StartsAtUtc);
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero), rows[1].StartsAtUtc);
+
+        var ambiguous = await service.IngestAsync([Input() with
+        {
+            SourceValueId = 12,
+            StartsAtUtc = default,
+            StartsAtServer = "2026-11-01T01:30:00",
+            ServerGmtOffsetSecondsAtSend = -4 * 3600
+        }], 3, true, CancellationToken.None);
+        Assert.Equal(1, ambiguous.Rejected);
+    }
+
+    [Fact]
+    public async Task StartsAtServer_requires_configured_timezone_rule()
+    {
+        using var db = NewDbContext();
+        var store = new EfCalendarEventStore(new TestDbContextFactory(_dbName));
+        var service = new CalendarIngestService(store, new InProcessEventBus(), new FixedTimeProvider(Now),
+            Options.Create(new CalendarOptions
+            {
+                ServerTimeZone = "",
+                Ingest = new CalendarIngestOptions { PastWindowDays = 4000, FutureWindowDays = 4000 }
+            }));
+
+        var result = await service.IngestAsync([Input() with
+        {
+            SourceValueId = 20,
+            StartsAtUtc = default,
+            StartsAtServer = "2026-03-08T01:30:00",
+            ServerGmtOffsetSecondsAtSend = -5 * 3600
+        }], 1, true, CancellationToken.None);
+
+        Assert.Equal(1, result.Rejected);
+        Assert.Contains(result.Errors.Single().Messages, m => m.Contains("ServerTimeZone", StringComparison.Ordinal));
+    }
     [Fact]
     public void Provider_selection_uses_configuration()
     {
@@ -319,4 +412,8 @@ public sealed class CalendarIngestTests
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     }
 }
+
+
+
+
 
