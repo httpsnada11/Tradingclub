@@ -5,6 +5,7 @@ using MyBackend.Modules.Calendar.Contracts;
 using MyBackend.Modules.Calendar.Domain.Ports;
 using MyBackend.Modules.Calendar.Infrastructure;
 using MyBackend.Shared.Modules;
+using Microsoft.Extensions.Options;
 
 namespace MyBackend.Modules.Calendar;
 
@@ -78,6 +79,29 @@ public static class CalendarModule
     {
         app.MapCustomerCalendarApi();
         app.MapCalendarIngestApi();
+
+        app.MapGet("/api/calendar/health", async (
+                ICalendarStatusService status,
+                IOptions<CalendarOptions> options,
+                CancellationToken cancellationToken) =>
+            {
+                var provider = options.Value.Provider?.Trim() ?? string.Empty;
+                var isMetaQuotes = string.Equals(provider, CalendarOptions.MetaQuotesProvider, StringComparison.OrdinalIgnoreCase);
+                if (!isMetaQuotes)
+                {
+                    return Results.Ok(new { provider, stale = false });
+                }
+
+                var result = await status.GetStatusAsync(cancellationToken);
+                return result.Stale
+                    ? Results.Json(new { provider, stale = true }, statusCode: StatusCodes.Status503ServiceUnavailable)
+                    : Results.Ok(new { provider, stale = false });
+            })
+            .WithTags("Calendar (health)")
+            .WithName("GetCalendarHealth")
+            .RequireRateLimiting(CalendarIngestRateLimit.HealthPolicyName)
+            .AllowAnonymous();
+
         return app;
     }
 }

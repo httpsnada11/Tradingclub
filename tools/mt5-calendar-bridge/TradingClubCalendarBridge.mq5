@@ -146,12 +146,15 @@ bool SendValues(MqlCalendarValue &values[], long changeId)
    int total = ArraySize(values);
    int batchSize = (int)MathMax(1, MathMin(1000, InpMaxBatch));
    int offsetSeconds = ServerGmtOffsetSeconds();
+   bool terminalConnected = TerminalInfoInteger(TERMINAL_CONNECTED) != 0;
    bool sentAny = false;
 
    for(int start = 0; start < total; start += batchSize)
    {
       int end = (int)MathMin(start + batchSize, total);
-      string body = "{\"lastChangeId\":" + IntegerToString(changeId) + ",\"events\":[";
+      string body = "{\"lastChangeId\":" + IntegerToString(changeId)
+         + ",\"terminalConnected\":" + (terminalConnected ? "true" : "false")
+         + ",\"events\":[";
       bool first = true;
 
       for(int i = start; i < end; i++)
@@ -198,7 +201,10 @@ bool SendValues(MqlCalendarValue &values[], long changeId)
 
 bool SendEmptyBatch(long changeId)
 {
-   string body = "{\"lastChangeId\":" + IntegerToString(changeId) + ",\"events\":[]}";
+   bool terminalConnected = TerminalInfoInteger(TERMINAL_CONNECTED) != 0;
+   string body = "{\"lastChangeId\":" + IntegerToString(changeId)
+      + ",\"terminalConnected\":" + (terminalConnected ? "true" : "false")
+      + ",\"events\":[]}";
    return PostJson(body);
 }
 
@@ -221,10 +227,13 @@ string BuildEventJson(MqlCalendarValue &value, long changeId, int offsetSeconds)
       return "";
    }
 
+   int roundedOffset = RoundToQuarterHour(offsetSeconds);
    string json = "{";
    json += "\"sourceEventId\":" + IntegerToString((long)value.event_id);
    json += ",\"sourceValueId\":" + IntegerToString((long)value.id);
    json += ",\"startsAtUtc\":\"" + IsoUtc(value.time, offsetSeconds) + "\"";
+   json += ",\"startsAtServer\":\"" + IsoServerLocal(value.time) + "\"";
+   json += ",\"serverGmtOffsetSecondsAtSend\":" + IntegerToString(roundedOffset);
    json += ",\"country\":\"" + JsonEscape(country.name) + "\"";
    json += ",\"currency\":\"" + JsonEscape(country.currency) + "\"";
    json += ",\"titleEn\":\"" + JsonEscape(event.name) + "\"";
@@ -315,6 +324,24 @@ int ServerGmtOffsetSeconds()
 {
    // Derived on every batch, so the bridge never hard-codes an offset.
    return (int)((long)TimeTradeServer() - (long)TimeGMT());
+}
+
+int RoundToQuarterHour(int seconds)
+{
+   // Absorb small PC clock drift; broker offsets are quarter-hour aligned in practice.
+   int sign = (seconds < 0) ? -1 : 1;
+   int absSeconds = MathAbs(seconds);
+   int rounded = (int)(((absSeconds + 450) / 900) * 900);
+   return sign * rounded;
+}
+
+string IsoServerLocal(datetime serverTime)
+{
+   MqlDateTime parts;
+   TimeToStruct(serverTime, parts);
+   return StringFormat("%04d-%02d-%02dT%02d:%02d:%02d",
+                       parts.year, parts.mon, parts.day,
+                       parts.hour, parts.min, parts.sec);
 }
 
 string IsoUtc(datetime serverTime, int offsetSeconds)

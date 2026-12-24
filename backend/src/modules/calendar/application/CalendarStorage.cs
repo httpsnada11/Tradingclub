@@ -46,7 +46,9 @@ public sealed record CalendarEventInput(
     decimal? RevisedPrevious,
     long LastChangeId,
     string? ActualOutcome = null,
-    string? Period = null);
+    string? Period = null,
+    string? StartsAtServer = null,
+    int? ServerGmtOffsetSecondsAtSend = null);
 
 public enum CalendarUpsertKind
 {
@@ -57,7 +59,7 @@ public enum CalendarUpsertKind
 
 public sealed record CalendarUpsertResult(CalendarUpsertKind Kind, CalendarStoredEvent Event);
 
-public sealed record CalendarStoreState(DateTimeOffset? LastReceivedUtc, long? LastChangeId);
+public sealed record CalendarStoreState(DateTimeOffset? LastReceivedUtc, long? LastChangeId, bool? TerminalConnected);
 
 /// <summary>
 /// Storage port owned by the calendar module. The EF implementation lives in
@@ -95,6 +97,7 @@ public interface ICalendarEventStore
     Task RecordReceiptAsync(
         DateTimeOffset receivedAtUtc,
         long? lastChangeId,
+        bool? terminalConnected,
         CancellationToken cancellationToken);
 
     Task<CalendarStoreState> GetStateAsync(CancellationToken cancellationToken);

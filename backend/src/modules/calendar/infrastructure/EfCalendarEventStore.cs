@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using MyBackend.Data;
 using MyBackend.Modules.Calendar.Application;
 using MyBackend.Modules.Calendar.Domain;
@@ -88,6 +88,7 @@ public sealed class EfCalendarEventStore(IDbContextFactory<AppDbContext> factory
     public async Task RecordReceiptAsync(
         DateTimeOffset receivedAtUtc,
         long? lastChangeId,
+        bool? terminalConnected,
         CancellationToken cancellationToken)
     {
         await using var db = factory.CreateDbContext();
@@ -106,6 +107,11 @@ public sealed class EfCalendarEventStore(IDbContextFactory<AppDbContext> factory
             state.LastChangeId = lastChangeId;
         }
 
+        if (terminalConnected.HasValue)
+        {
+            state.TerminalConnected = terminalConnected;
+        }
+
         state.UpdatedAtUtc = receivedAtUtc.UtcDateTime;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -119,12 +125,13 @@ public sealed class EfCalendarEventStore(IDbContextFactory<AppDbContext> factory
 
         if (state is null)
         {
-            return new CalendarStoreState(null, null);
+            return new CalendarStoreState(null, null, null);
         }
 
         return new CalendarStoreState(
             state.LastReceivedUtc is null ? null : AsUtc(state.LastReceivedUtc.Value),
-            state.LastChangeId);
+            state.LastChangeId,
+            state.TerminalConnected);
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;

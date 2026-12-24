@@ -18,6 +18,7 @@ public interface ICalendarIngestService
     Task<CalendarIngestResult> IngestAsync(
         IReadOnlyList<CalendarEventInput> events,
         long? lastChangeId,
+        bool? terminalConnected,
         CancellationToken cancellationToken);
 }
 
@@ -32,6 +33,7 @@ public sealed class CalendarIngestService(
     public async Task<CalendarIngestResult> IngestAsync(
         IReadOnlyList<CalendarEventInput> events,
         long? lastChangeId,
+        bool? terminalConnected,
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
@@ -80,7 +82,7 @@ public sealed class CalendarIngestService(
             }
         }
 
-        await store.RecordReceiptAsync(now, receiptChangeId, cancellationToken);
+        await store.RecordReceiptAsync(now, receiptChangeId, terminalConnected, cancellationToken);
         await store.SaveChangesAsync(cancellationToken);
 
         foreach (var revision in revisions)

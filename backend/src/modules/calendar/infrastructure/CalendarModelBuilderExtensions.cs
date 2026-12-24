@@ -46,6 +46,7 @@ public static class CalendarModelBuilderExtensions
         state.Property(value => value.Id).HasColumnName("id").ValueGeneratedNever();
         state.Property(value => value.LastReceivedUtc).HasColumnName("last_received_utc");
         state.Property(value => value.LastChangeId).HasColumnName("last_change_id");
+        state.Property(value => value.TerminalConnected).HasColumnName("terminal_connected");
         state.Property(value => value.UpdatedAtUtc).HasColumnName("updated_at_utc");
 
         return modelBuilder;
