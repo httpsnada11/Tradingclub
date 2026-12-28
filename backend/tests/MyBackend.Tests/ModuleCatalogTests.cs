@@ -1,4 +1,5 @@
 ﻿using MyBackend.Modules;
+using MyBackend.Modules.AiAgent;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
@@ -102,6 +103,6 @@ public class ModuleCatalogTests
     }
 
     private static ModuleRegistry CreateRegistry() =>
-        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
+        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, AiAgentModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
             .Concat(ScaffoldModuleCatalog.Manifests));
 }
