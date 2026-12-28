@@ -3,6 +3,7 @@ using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
+using MyBackend.Modules.Journal;
 using MyBackend.Modules.News;
 using MyBackend.Modules.Zoom;
 using MyBackend.Shared;
@@ -40,11 +41,12 @@ builder.Services.AddPlatformShared(builder.Configuration);
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
 builder.Services.AddEventsModule();
+builder.Services.AddJournalModule();
 builder.Services.AddZoomModule(builder.Configuration);
 builder.Services.AddNewsModule(builder.Configuration);
 
 builder.Services.AddSingleton(new ModuleRegistry(
-    new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
+    new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, JournalModule.Manifest, NewsModule.Manifest }
         .Concat(ScaffoldModuleCatalog.Manifests)));
 
 var app = builder.Build();
@@ -99,6 +101,7 @@ app.MapModuleCatalog();
 app.MapDashboardModule();
 app.MapCalendarModule();
 app.MapEventsModule();
+app.MapJournalModule();
 app.MapNewsModule();
 app.MapAuthEndpoints();
 

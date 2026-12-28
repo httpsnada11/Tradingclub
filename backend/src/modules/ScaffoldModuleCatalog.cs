@@ -12,7 +12,6 @@ public static class ScaffoldModuleCatalog
     public static IReadOnlyList<ModuleManifest> Manifests { get; } = new[]
     {
         new ModuleManifest("first-steps", "/first-steps", "module.first-steps.name", "module.first-steps.description", "compass", ModuleLayout.AppShell, 2),
-        new ModuleManifest("journal", "/journal", "module.journal.name", "module.journal.description", "journal", ModuleLayout.AppShell, 3),
         new ModuleManifest("trading-ai", "/trading-ai", "module.trading-ai.name", "module.trading-ai.description", "sparkles", ModuleLayout.AppShellImmersive, 4),
         new ModuleManifest("ai-agent", "/ai-agent", "module.ai-agent.name", "module.ai-agent.description", "bot", ModuleLayout.AppShell, 5),
         new ModuleManifest("community", "/community", "module.community.name", "module.community.description", "users", ModuleLayout.AppShell, 7),
