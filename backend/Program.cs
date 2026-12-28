@@ -1,4 +1,6 @@
-﻿using MyBackend.Modules;
+using MyBackend.Modules;
+using MyBackend.Modules.AiAgent;
+using MyBackend.Modules.Broker;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
@@ -21,9 +23,11 @@ builder.Services.AddPlatformShared(builder.Configuration);
 
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
+builder.Services.AddBrokerModule();
+builder.Services.AddAiAgentModule(builder.Configuration);
 
 builder.Services.AddSingleton(new ModuleRegistry(
-    new[] { DashboardModule.Manifest, CalendarModule.Manifest }
+    new[] { DashboardModule.Manifest, CalendarModule.Manifest, AiAgentModule.Manifest }
         .Concat(ScaffoldModuleCatalog.Manifests)));
 
 var app = builder.Build();
@@ -72,7 +76,9 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
 
 app.MapModuleCatalog();
 app.MapDashboardModule();
+app.MapBrokerModule();
 app.MapCalendarModule();
+app.MapAiAgentModule();
 app.MapAuthEndpoints();
 
 var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.AdminOnly);

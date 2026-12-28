@@ -25,5 +25,11 @@ public interface ICalendarQuery
         int take,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<CalendarEventSummary>> GetEventsInRangeAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        string? currency,
+        CancellationToken cancellationToken);
+
     Task<CalendarEventSummary?> GetNextHighImpactAsync(CancellationToken cancellationToken);
 }

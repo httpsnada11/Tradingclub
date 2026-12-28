@@ -25,7 +25,9 @@ import { BrokerStatus } from '../../types/dashboard.types';
         </div>
       </div>
 
-      <a class="broker-cta" [routerLink]="accountLink()">{{ i18n.t('dashboard.broker.openAccount') }}</a>
+      @if (accountLink(); as link) {
+        <a class="broker-cta" [routerLink]="link">{{ i18n.t('dashboard.broker.openAccount') }}</a>
+      }
     </section>
   `,
   styles: [
@@ -122,5 +124,5 @@ export class BrokerBannerComponent {
 
   readonly broker = input.required<BrokerStatus>();
 
-  protected readonly accountLink = computed(() => this.registry.routeFor('broker') ?? '/');
+  protected readonly accountLink = computed(() => this.registry.routeFor('broker'));
 }

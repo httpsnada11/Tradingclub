@@ -1,0 +1,22 @@
+{
+  "name": "tradingclub-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root orchestrator for Tradingclub backend (.NET 11), customer-web (Angular 20), and admin-web (Angular 20).",
+  "scripts": {
+    "start": "node scripts/dev.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start:pm2": "pm2 start ecosystem.config.js",
+    "stop": "pm2 stop ecosystem.config.js",
+    "restart": "pm2 restart ecosystem.config.js",
+    "delete": "pm2 delete ecosystem.config.js",
+    "status": "pm2 status",
+    "logs": "pm2 logs",
+    "start:backend": "dotnet run --project backend --launch-profile http",
+    "start:customer": "npm --prefix apps/customer-web start",
+    "start:admin": "npm --prefix apps/admin-web start",
+    "install:all": "npm --prefix apps/customer-web install && npm --prefix apps/admin-web install && dotnet restore backend/MyBackend.csproj",
+    "build": "dotnet build backend/MyBackend.csproj && npm --prefix apps/customer-web run build && npm --prefix apps/admin-web run build",
+    "test": "dotnet test backend/tests/MyBackend.Tests/MyBackend.Tests.csproj && npm --prefix apps/customer-web test -- --watch=false"
+  }
+}

@@ -19,6 +19,22 @@ export class ApiClient {
     return this.http.get<T>(this.buildUrl(path), { params: toHttpParams(params) });
   }
 
+  post<T>(path: string, body: unknown, params?: QueryParams): Observable<T> {
+    return this.http.post<T>(this.buildUrl(path), body, { params: toHttpParams(params) });
+  }
+
+  patch<T>(path: string, body: unknown, params?: QueryParams): Observable<T> {
+    return this.http.patch<T>(this.buildUrl(path), body, { params: toHttpParams(params) });
+  }
+
+  delete<T>(path: string, params?: QueryParams): Observable<T> {
+    return this.http.delete<T>(this.buildUrl(path), { params: toHttpParams(params) });
+  }
+
+  getBlob(path: string): Observable<Blob> {
+    return this.http.get(this.buildUrl(path), { responseType: 'blob' });
+  }
+
   private buildUrl(path: string): string {
     const suffix = path.startsWith('/') ? path : `/${path}`;
     return `${this.baseUrl}${suffix}`;

@@ -1,4 +1,4 @@
-﻿using MyBackend.Modules.Calendar.Api.Customer;
+using MyBackend.Modules.Calendar.Api.Customer;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Calendar.Application;
 using MyBackend.Modules.Calendar.Contracts;
@@ -52,6 +52,16 @@ public static class CalendarModule
             services.AddScoped<IEconomicEventProvider>(serviceProvider =>
                 serviceProvider.GetRequiredService<MetaQuotesDbEventProvider>());
         }
+        else if (string.Equals(provider, CalendarOptions.ShowMyTradesProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<ShowMyTradesEconomicEventProvider>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("TradingClub-XMarkets/2.0");
+            });
+            services.AddSingleton<IEconomicEventProvider>(serviceProvider =>
+                serviceProvider.GetRequiredService<ShowMyTradesEconomicEventProvider>());
+        }
         else if (string.IsNullOrEmpty(provider)
             || string.Equals(provider, CalendarOptions.MockProvider, StringComparison.OrdinalIgnoreCase))
         {
@@ -65,7 +75,8 @@ public static class CalendarModule
         {
             throw new InvalidOperationException(
                 $"Unsupported {CalendarOptions.SectionName}:Provider '{options.Provider}'. " +
-                $"Use '{CalendarOptions.MockProvider}' or '{CalendarOptions.MetaQuotesProvider}'.");
+                $"Use '{CalendarOptions.MockProvider}', '{CalendarOptions.MetaQuotesProvider}', " +
+                $"or '{CalendarOptions.ShowMyTradesProvider}'.");
         }
 
         services.AddScoped<ICalendarService, CalendarService>();

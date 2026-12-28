@@ -1,5 +1,6 @@
 using MyBackend.Modules.Dashboard.Api.Customer;
 using MyBackend.Modules.Dashboard.Application;
+using MyBackend.Modules.Dashboard.Contracts;
 using MyBackend.Modules.Dashboard.Domain.Ports;
 using MyBackend.Modules.Dashboard.Infrastructure;
 using MyBackend.Shared.Modules;
@@ -8,8 +9,8 @@ namespace MyBackend.Modules.Dashboard;
 
 /// <summary>
 /// Public interface of the dashboard module. Everything outside the module
-/// (the composition root, /api/modules, other modules) touches only this class.
-/// Extractable into its own service by moving this folder and its registrations.
+/// (the composition root, /api/modules, other modules) touches only this class
+/// and its <see cref="INewsQuery"/> contract.
 /// </summary>
 public static class DashboardModule
 {
@@ -27,11 +28,23 @@ public static class DashboardModule
 
     public static IServiceCollection AddDashboardModule(this IServiceCollection services)
     {
-        services.AddSingleton<IBrokerStatusProvider, InMemoryBrokerStatusProvider>();
-        services.AddSingleton<INewsProvider, InMemoryNewsProvider>();
-        services.AddSingleton<IFeedProvider, InMemoryFeedProvider>();
-        services.AddSingleton<IUpcomingEventsProvider, InMemoryUpcomingEventsProvider>();
+        services.AddHttpClient<FinnhubNewsProvider>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("TradingClub-XMarkets/2.0");
+        });
+        services.AddHttpClient<ZoomUpcomingEventsProvider>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("TradingClub-XMarkets/2.0");
+        });
+
+        services.AddSingleton<IBrokerStatusProvider, UnlinkedBrokerStatusProvider>();
+        services.AddSingleton<INewsProvider>(sp => sp.GetRequiredService<FinnhubNewsProvider>());
+        services.AddSingleton<INewsQuery, NewsQuery>();
         services.AddScoped<ICalendarTickerProvider, CalendarQueryTickerProvider>();
+        services.AddScoped<IFeedProvider, LiveFeedProvider>();
+        services.AddSingleton<IUpcomingEventsProvider>(sp => sp.GetRequiredService<ZoomUpcomingEventsProvider>());
         services.AddScoped<IDashboardService, DashboardService>();
 
         return services;

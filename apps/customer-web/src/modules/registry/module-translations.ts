@@ -1,6 +1,7 @@
 import { Translations } from '../../shared/i18n/languages';
 import { academyTranslations } from '../academy/i18n/academy.translations';
 import { aiAgentTranslations } from '../ai-agent/i18n/ai-agent.translations';
+import { brokerTranslations } from '../broker/i18n/broker.translations';
 import { calendarTranslations } from '../calendar/i18n/calendar.translations';
 import { communityTranslations } from '../community/i18n/community.translations';
 import { dashboardTranslations } from '../dashboard/i18n/dashboard.translations';
@@ -45,4 +46,5 @@ export const moduleTranslations: readonly Translations[] = [
   tradingCalculatorTranslations,
   optimusPrimeTranslations,
   strategiesScannersTranslations,
+  brokerTranslations,
 ];

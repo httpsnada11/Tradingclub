@@ -7,6 +7,6 @@ export const BROKER_MANIFEST: ModuleManifest = {
   descriptionKey: 'module.broker.description',
   icon: 'broker',
   layout: 'app-shell',
-  order: 999,
-  enabled: false,
+  order: 23,
+  enabled: true,
 };

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215063729_AddCalendarActualOutcomeAndPeriod";
+    public override string LastMigrationId => "20261226163115_AddMt5PendingOrdersQuotesBars";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,6 +94,696 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("users");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.AiAgent.Domain.AiTaskRecord", b =>
+            {
+                b.Property<string>("TaskId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("task_id");
+
+                b.Property<bool>("CacheHit")
+                    .HasColumnType("boolean")
+                    .HasColumnName("cache_hit");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at_utc");
+
+                b.Property<string>("CorrelationId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("correlation_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("error_code");
+
+                b.Property<decimal>("EstimatedCostUsd")
+                    .HasPrecision(12, 6)
+                    .HasColumnType("numeric(12,6)")
+                    .HasColumnName("estimated_cost_usd");
+
+                b.Property<string>("ModelVersion")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("model_version");
+
+                b.Property<string>("ResultJson")
+                    .HasColumnType("text")
+                    .HasColumnName("result_json");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("TenantId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("tenant_id");
+
+                b.Property<int>("TotalTokens")
+                    .HasColumnType("integer")
+                    .HasColumnName("total_tokens");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Workflow")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("workflow");
+
+                b.HasKey("TaskId");
+
+                b.HasIndex("UserId", "CreatedAtUtc");
+
+                b.ToTable("ai_tasks");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.MarketBar", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("BarTimeUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("bar_time_utc");
+
+                b.Property<decimal>("Close")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("close");
+
+                b.Property<decimal>("High")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("high");
+
+                b.Property<decimal>("Low")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("low");
+
+                b.Property<decimal>("Open")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("open");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<string>("Timeframe")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("timeframe");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<long>("Volume")
+                    .HasColumnType("bigint")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Symbol", "Timeframe", "BarTimeUtc")
+                    .IsUnique();
+
+                b.ToTable("mt5_market_bars");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long?>("AccountLogin")
+                    .HasColumnType("bigint")
+                    .HasColumnName("account_login");
+
+                b.Property<string>("AccountType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("account_type");
+
+                b.Property<string>("ApiKeyHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("api_key_hash");
+
+                b.Property<string>("ApiKeyPrefix")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("api_key_prefix");
+
+                b.Property<decimal>("Balance")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("balance");
+
+                b.Property<string>("BrokerServer")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("broker_server");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)")
+                    .HasColumnName("currency");
+
+                b.Property<decimal>("Equity")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("equity");
+
+                b.Property<decimal>("FloatingProfit")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("floating_profit");
+
+                b.Property<decimal>("FreeMargin")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("free_margin");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<DateTime?>("LastHeartbeatAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_heartbeat_at_utc");
+
+                b.Property<DateTime?>("LastSyncedDealTimeUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_synced_deal_time_utc");
+
+                b.Property<int>("Leverage")
+                    .HasColumnType("integer")
+                    .HasColumnName("leverage");
+
+                b.Property<decimal>("Margin")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("margin");
+
+                b.Property<decimal>("MaxLotSize")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasDefaultValue(10.0m)
+                    .HasColumnName("max_lot_size");
+
+                b.Property<string>("Nickname")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("nickname");
+
+                b.Property<DateTime?>("RevokedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at_utc");
+
+                b.Property<bool>("TerminalConnected")
+                    .HasColumnType("boolean")
+                    .HasColumnName("terminal_connected");
+
+                b.Property<bool>("TradeAllowed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("trade_allowed");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApiKeyHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_mt5_accounts_user_active")
+                    .HasFilter("is_active = true AND revoked_at_utc IS NULL");
+
+                b.ToTable("mt5_accounts");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.OpenPosition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("comment");
+
+                b.Property<Guid>("Mt5AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mt5_account_id");
+
+                b.Property<DateTime>("OpenedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at_utc");
+
+                b.Property<string>("PositionType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("position_type");
+
+                b.Property<decimal>("PriceCurrent")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price_current");
+
+                b.Property<decimal>("PriceOpen")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price_open");
+
+                b.Property<decimal>("Profit")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("profit");
+
+                b.Property<decimal?>("StopLoss")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("stop_loss");
+
+                b.Property<decimal>("Swap")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("swap");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<decimal?>("TakeProfit")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("take_profit");
+
+                b.Property<long>("Ticket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("ticket");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<decimal>("Volume")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Mt5AccountId", "Ticket")
+                    .IsUnique();
+
+                b.ToTable("mt5_open_positions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.PendingOrder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("comment");
+
+                b.Property<Guid>("Mt5AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mt5_account_id");
+
+                b.Property<string>("OrderType")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("order_type");
+
+                b.Property<DateTime>("PlacedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("placed_at_utc");
+
+                b.Property<decimal>("PriceCurrent")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price_current");
+
+                b.Property<decimal>("PriceOpen")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price_open");
+
+                b.Property<decimal?>("StopLoss")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("stop_loss");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<decimal?>("TakeProfit")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("take_profit");
+
+                b.Property<long>("Ticket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("ticket");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<decimal>("Volume")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Mt5AccountId", "Ticket")
+                    .IsUnique();
+
+                b.ToTable("mt5_pending_orders");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.SymbolQuote", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Ask")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("ask");
+
+                b.Property<decimal>("Bid")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("bid");
+
+                b.Property<int>("Digits")
+                    .HasColumnType("integer")
+                    .HasColumnName("digits");
+
+                b.Property<Guid>("Mt5AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mt5_account_id");
+
+                b.Property<int>("SpreadPoints")
+                    .HasColumnType("integer")
+                    .HasColumnName("spread_points");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Mt5AccountId", "Symbol")
+                    .IsUnique();
+
+                b.ToTable("mt5_symbol_quotes");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.TradeCommand", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("action");
+
+                b.Property<string>("ClientOrderId")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("client_order_id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("comment");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at_utc");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("ErrorMessage")
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("error_message");
+
+                b.Property<decimal?>("ExecutedPrice")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("executed_price");
+
+                b.Property<DateTime>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at_utc");
+
+                b.Property<Guid>("Mt5AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mt5_account_id");
+
+                b.Property<int?>("Mt5Retcode")
+                    .HasColumnType("integer")
+                    .HasColumnName("mt5_retcode");
+
+                b.Property<long?>("Mt5Ticket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("mt5_ticket");
+
+                b.Property<decimal?>("Price")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price");
+
+                b.Property<DateTime?>("SentAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at_utc");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<decimal?>("StopLoss")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("stop_loss");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<decimal?>("TakeProfit")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("take_profit");
+
+                b.Property<long?>("TargetTicket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("target_ticket");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("user_id");
+
+                b.Property<decimal?>("Volume")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClientOrderId")
+                    .IsUnique();
+
+                b.HasIndex("Mt5AccountId", "Status", "ExpiresAtUtc");
+
+                b.ToTable("mt5_trade_commands");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.TradeDeal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("comment");
+
+                b.Property<decimal>("Commission")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("commission");
+
+                b.Property<long>("DealTicket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deal_ticket");
+
+                b.Property<DateTime>("DealTimeUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deal_time_utc");
+
+                b.Property<string>("DealType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("deal_type");
+
+                b.Property<string>("EntryType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("entry_type");
+
+                b.Property<decimal>("Fee")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("fee");
+
+                b.Property<Guid>("Mt5AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mt5_account_id");
+
+                b.Property<long>("OrderTicket")
+                    .HasColumnType("bigint")
+                    .HasColumnName("order_ticket");
+
+                b.Property<long>("PositionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("position_id");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("price");
+
+                b.Property<decimal>("Profit")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("profit");
+
+                b.Property<decimal?>("StopLoss")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("stop_loss");
+
+                b.Property<decimal>("Swap")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("swap");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("symbol");
+
+                b.Property<DateTime>("SyncedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("synced_at_utc");
+
+                b.Property<decimal?>("TakeProfit")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("numeric(18,6)")
+                    .HasColumnName("take_profit");
+
+                b.Property<decimal>("Volume")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("volume");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Mt5AccountId", "DealTicket")
+                    .IsUnique();
+
+                b.HasIndex("Mt5AccountId", "DealTimeUtc");
+
+                b.HasIndex("Mt5AccountId", "PositionId");
+
+                b.ToTable("mt5_trade_deals");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Calendar.Infrastructure.CalendarEventRecord", b =>
@@ -223,6 +913,64 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("calendar_ingest_state");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.OpenPosition", b =>
+            {
+                b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
+                    .WithMany("OpenPositions")
+                    .HasForeignKey("Mt5AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.PendingOrder", b =>
+            {
+                b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
+                    .WithMany("PendingOrders")
+                    .HasForeignKey("Mt5AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.SymbolQuote", b =>
+            {
+                b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
+                    .WithMany("SymbolQuotes")
+                    .HasForeignKey("Mt5AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.TradeCommand", b =>
+            {
+                b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
+                    .WithMany("Commands")
+                    .HasForeignKey("Mt5AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.TradeDeal", b =>
+            {
+                b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
+                    .WithMany("Deals")
+                    .HasForeignKey("Mt5AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
+            {
+                b.Navigation("Commands");
+
+                b.Navigation("Deals");
+
+                b.Navigation("OpenPositions");
+
+                b.Navigation("PendingOrders");
+
+                b.Navigation("SymbolQuotes");
             });
 #pragma warning restore 612, 618
     }

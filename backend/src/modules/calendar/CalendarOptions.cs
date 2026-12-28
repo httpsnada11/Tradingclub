@@ -1,4 +1,4 @@
-﻿namespace MyBackend.Modules.Calendar;
+namespace MyBackend.Modules.Calendar;
 
 /// <summary>
 /// Configuration for the calendar module. The provider is selectable so the
@@ -10,6 +10,7 @@ public sealed class CalendarOptions
     public const string SectionName = "Calendar";
     public const string MockProvider = "Mock";
     public const string MetaQuotesProvider = "MetaQuotes";
+    public const string ShowMyTradesProvider = "ShowMyTrades";
 
     public string Provider { get; set; } = MockProvider;
 
@@ -17,6 +18,17 @@ public sealed class CalendarOptions
     public int StaleAfterMinutes { get; set; } = 180;
 
     public CalendarIngestOptions Ingest { get; set; } = new();
+
+    public ShowMyTradesCalendarOptions ShowMyTrades { get; set; } = new();
+}
+
+public sealed class ShowMyTradesCalendarOptions
+{
+    public string BaseUrl { get; set; } = "https://showmytrades.com/api/public/calendar/v1";
+    public string Currencies { get; set; } = "USD,EUR,GBP,JPY,AUD,NZD,CAD,CHF,CNY";
+    public string Impact { get; set; } = "high,medium,low";
+    public int Days { get; set; } = 7;
+    public int CacheMinutes { get; set; } = 15;
 }
 
 public sealed class CalendarIngestOptions

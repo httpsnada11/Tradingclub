@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { ModuleManifest, ModuleRegistration } from '../../shared/contracts/module';
 import { academyRegistration } from '../academy';
 import { aiAgentRegistration } from '../ai-agent';
+import { brokerRegistration } from '../broker';
 import { calendarRegistration } from '../calendar';
 import { communityRegistration } from '../community';
 import { dashboardRegistration } from '../dashboard';
@@ -50,6 +51,7 @@ export const MODULE_REGISTRATIONS: readonly ModuleRegistration[] = [
   tradingCalculatorRegistration,
   optimusPrimeRegistration,
   strategiesScannersRegistration,
+  brokerRegistration,
 ];
 
 function byOrder(a: ModuleManifest, b: ModuleManifest): number {

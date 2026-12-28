@@ -71,6 +71,14 @@ export function buildModuleRoutes(registrations: readonly ModuleRegistration[]):
       canActivate: [authGuard],
       children: [
         { path: '', pathMatch: 'full', redirectTo: defaultRoute },
+        {
+          path: 'connect-mt5',
+          title: 'Connect MT5',
+          loadComponent: () =>
+            import('../broker/pages/connect-mt5-page.component').then(
+              (m) => m.ConnectMt5PageComponent,
+            ),
+        },
         ...shellChildren,
       ],
     },

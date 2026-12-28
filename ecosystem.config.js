@@ -1,0 +1,41 @@
+module.exports = {
+  apps: [
+    {
+      name: 'tradingclub-backend',
+      cwd: __dirname,
+      script: 'dotnet',
+      args: 'run --project backend --launch-profile http',
+      interpreter: 'none',
+      windowsHide: true,
+      autorestart: true,
+      watch: false,
+      max_restarts: 10,
+      restart_delay: 2000,
+      env: {
+        ASPNETCORE_ENVIRONMENT: 'Development',
+      },
+    },
+    {
+      name: 'tradingclub-customer-web',
+      cwd: `${__dirname}/apps/customer-web`,
+      script: 'node_modules/@angular/cli/bin/ng.js',
+      args: 'serve',
+      windowsHide: true,
+      autorestart: true,
+      watch: false,
+      max_restarts: 10,
+      restart_delay: 2000,
+    },
+    {
+      name: 'tradingclub-admin-web',
+      cwd: `${__dirname}/apps/admin-web`,
+      script: 'node_modules/@angular/cli/bin/ng.js',
+      args: 'serve',
+      windowsHide: true,
+      autorestart: true,
+      watch: false,
+      max_restarts: 10,
+      restart_delay: 2000,
+    },
+  ],
+};

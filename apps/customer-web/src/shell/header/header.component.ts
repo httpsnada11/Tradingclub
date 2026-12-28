@@ -10,11 +10,12 @@ import { LanguageCode } from '../../shared/i18n/languages';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { AppsMenuComponent } from './apps-menu/apps-menu.component';
+import { Mt5AccountSwitcherComponent } from './mt5-switcher/mt5-account-switcher.component';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink, IconComponent, AppsMenuComponent],
+  imports: [RouterLink, IconComponent, AppsMenuComponent, Mt5AccountSwitcherComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header.component.html',
   styleUrl: './header.component.css',

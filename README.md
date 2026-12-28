@@ -44,12 +44,15 @@ backend/
     application/                   # filtering, ingest, status, formatting, translations
     domain/                        # EconomicEvent + provider port
     infrastructure/                # mock feed, per-day cache, EF store, MetaQuotes provider
+  src/modules/broker/                # Multi-account MT5 sync, web trading, quotes, bars, tilt check
+  src/modules/ai-agent/              # Scoped bridge to isolated xmarkets-ai Python microservice
   src/modules/ScaffoldModuleCatalog.cs # product manifests for scaffold modules
-  src/modules/<id>/README.md       # 20 scaffold ownership notes
-  tests/MyBackend.Tests/           # dashboard, calendar, ingest, catalog and authorization tests
-  Migrations/                      # users + calendar_events + calendar_ingest_state
+  src/modules/<id>/README.md       # scaffold ownership notes
+  tests/MyBackend.Tests/           # dashboard, calendar, ingest, MT5 broker, catalog and auth tests
+  Migrations/                      # users + calendar + ai_tasks + mt5_* tables
 
-tools/mt5-calendar-bridge/         # MQL5 service + setup/rotation README
+tools/mt5-bridge/                  # Unified MT5 Expert Advisor (TradingClubBridge.mq5/.ex5) + README
+tools/mt5-calendar-bridge/         # Separate MQL5 calendar service + setup/rotation README
 
 apps/customer-web/src/
   app/                             # bootstrap + router entry
@@ -140,9 +143,19 @@ with a frontend manifest/page/translation file and a backend ownership README
 under `backend/src/modules/<id>/`. The calendar exposes the public
 `ICalendarQuery` contract, and the dashboard consumes it through its own
 `ICalendarTickerProvider` port. `trading-ai`, `quant`, `tradingview` and `games` use
-the immersive layout. The old standalone `broker` nav item is gone; broker status
-remains inside the dashboard. The unregistered `broker` frontend folder is
-disabled and excluded from routes and the Apps menu.
+the immersive layout. `broker` (**MT5 & Trading**), `journal` (**Trading Journal**), and
+`ai-agent` are now active with live data (zero mock data):
+
+- `/connect-mt5` — generate per-account `tc_mt5_...` API keys and download `TradingClubBridge.ex5`.
+- `/broker` — multi-account MT5 switcher, live Bid/Ask/Spread quotes, web order ticket (market &
+  pending limit/stop orders, modify SL/TP, full/partial close, cancel pending), command audit log,
+  pre-trade tilt risk warning, account editing (nickname, max lot cap, rotate key, disconnect), and
+  AI Trade Review.
+- `/journal` — active MT5 account's paired closed round-trip trades, KPIs (PnL, win rate, profit
+  factor, SL discipline), symbol filter, tilt banner, and **Analyze with AI Coach**.
+- Admin portal (`http://localhost:4300`): **Brokers** shows live connected MT5 accounts from
+  PostgreSQL; **AI Ops** shows live `xmarkets-ai` health, token/cost telemetry, recent tasks, and
+  the global Redis kill switch.
 
 ## Module manifest
 
@@ -224,19 +237,53 @@ bus or depend on the other module's public interface only.
 
 ## Running locally
 
+### One command (single terminal — no extra windows)
+
+From the `Tradingclub` root:
+
+```powershell
+# Runs backend (:5280), customer-web (:4200), and admin-web (:4300)
+# with color-coded logs in this same terminal (Ctrl+C stops all 3)
+npm start
+# (or: npm run dev)
+```
+
+| Service | Prefix | URL |
+| --- | --- | --- |
+| Backend (.NET 11) | `[backend]` | `http://localhost:5280` |
+| Customer web (Angular 20) | `[customer]` | `http://localhost:4200` |
+| Admin web (Angular 20) | `[admin]` | `http://localhost:4300` |
+
+Both Angular apps proxy `/api` → `http://localhost:5280` via their `proxy.conf.json`.
+
+Optional background mode with PM2:
+
+```powershell
+npm run start:pm2
+npm run status
+npm run logs
+npm run restart
+npm run stop
+npm run delete
+```
+
+First-time install for all apps:
+
+```powershell
+npm run install:all
+```
+
+### Individual terminals (optional)
+
 ```powershell
 # 1) Backend (http profile -> http://localhost:5280)
-dotnet run --project backend --launch-profile http
+npm run start:backend
 
-# 2) Customer web app (proxies /api -> http://localhost:5280 via proxy.conf.json)
-cd apps/customer-web
-npm install
-npm start          # http://localhost:4200
+# 2) Customer web app (http://localhost:4200)
+npm run start:customer
 
-# 3) Admin web app (optional, separate terminal)
-cd apps/admin-web
-npm install
-npm start -- --port 4201   # http://localhost:4201
+# 3) Admin web app (http://localhost:4300)
+npm run start:admin
 ```
 
 The customer dev server uses `apps/customer-web/proxy.conf.json`, so the browser
@@ -300,6 +347,43 @@ using the event's `digits`, multiplier (`K`/`M`/`B`/`T` display suffix) and unit
 `none` maps to `low` via the documented `CalendarImpactMapper.MapNoneToLow`
 constant. Missing Spanish titles fall back to a small in-repo English-to-Spanish
 dictionary, then to English.
+
+### Connect MetaTrader 5 (Accounts, Web Trading, Journal & AI Coach)
+
+> Detailed EA reference and MetaEditor compile instructions live in
+> [tools/mt5-bridge/README.md](tools/mt5-bridge/README.md). Economic calendar
+> ingestion remains separate in `tools/mt5-calendar-bridge/`.
+
+1. **Start the services**
+   - From `Tradingclub/`, run `npm start` (backend `:5280`, customer-web `:4200`, admin-web `:4300`).
+   - Start `xmarkets-ai` (`docker compose -f docker-compose.ai-only.yml up -d` inside `xmarkets-ai/`) if you want AI Trade Review / AI Coach / AI Market Outlook (`http://localhost:8080/internal/v1/health/ready`).
+2. **Generate a pairing API key**
+   - Open `http://localhost:4200` → log in as a customer → go to **`/connect-mt5`**.
+   - Enter a nickname (e.g. `Demo Scalping`) and click **Generate API Key**.
+   - Copy the one-time **`tc_mt5_...`** key (it is stored only as a SHA-256 hash) and click **Download TradingClubBridge.ex5** (or copy `tools/mt5-bridge/TradingClubBridge.ex5`).
+3. **Install the EA in MetaTrader 5**
+   - In MT5: **File → Open Data Folder → `MQL5\Experts\`**, paste `TradingClubBridge.ex5`, then right-click **Expert Advisors → Refresh** in the Navigator panel.
+4. **Enable Algo Trading & WebRequest**
+   - Click **Algo Trading** on the top MT5 toolbar (green icon).
+   - Open **Tools → Options → Expert Advisors** (labeled **Experts** in newer MT5 builds) → check **Allow WebRequest for listed URL** → add `http://127.0.0.1:5280` (no trailing slash).
+5. **Attach the EA to a chart**
+   - Drag **TradingClubBridge** from **Navigator → Expert Advisors** onto any chart (e.g. `EURUSD H1`).
+   - On **Common**: check **Allow Algo Trading**.
+   - On **Inputs**:
+     - `InpApiBaseUrl` = `http://127.0.0.1:5280`
+     - `InpApiKey` = your copied `tc_mt5_...` key
+     - Leave `InpSyncMarketBars = true`, `InpBarsSyncSeconds = 60`, and `InpWatchlistSymbols = XAUUSD,EURUSD,GBPUSD,USDJPY,BTCUSD` (default) to sync real quotes and H1 bars for the Order Ticket and AI regime engine.
+   - Click **OK**. Within ~5–15 seconds the header switcher turns green (**Running**) showing your account login, broker server, balance, and equity.
+6. **Trade & Analyze**
+   - Open **`/broker`** for live Bid/Ask quotes, market & pending orders, open positions, pending order cancellation, recent command log, pre-trade tilt warnings, and account settings (nickname, max lot cap, rotate key, disconnect).
+   - Open **`/journal`** for paired closed trades, KPIs, and **Analyze with AI Coach**.
+   - Open Admin **`http://localhost:4300`** → **Brokers** and **AI Ops** to monitor connected terminals and AI runs.
+
+**Troubleshooting MT5 connection**
+- **WebRequest error `5203` / `4014` in Experts tab:** `http://127.0.0.1:5280` is missing from **Allow WebRequest for listed URL** (check there is no trailing slash and use `127.0.0.1`, matching `InpApiBaseUrl`).
+- **HTTP `401` / `403`:** invalid or revoked `tc_mt5_...` key — rotate or regenerate on `/connect-mt5` / `/broker → Accounts` and update `InpApiKey`.
+- **Status stuck on `Waiting` / `Offline`:** confirm the backend is running on `:5280`, the chart has the blue/green EA icon, and MT5 **Experts** log has no connection errors.
+- **Orders blocked (`Algo Trading disabled`):** enable the toolbar **Algo Trading** button, tick **Allow Algo Trading** in EA Common settings, and verify your broker allows automated trading on that account (`ACCOUNT_TRADE_EXPERT`).
 
 ### MetaQuotes calendar feed
 

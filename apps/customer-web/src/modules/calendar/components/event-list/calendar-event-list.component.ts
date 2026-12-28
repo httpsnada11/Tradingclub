@@ -1,4 +1,4 @@
-﻿import {
+import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -7,9 +7,11 @@
   effect,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
+import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { CalendarContentService } from '../../i18n/calendar-content.service';
 import { CalendarEvent, EventDayGroup } from '../../types/calendar.types';
 import { formatLocalTime } from '../../utils/calendar-date.utils';
@@ -23,6 +25,7 @@ import {
 @Component({
   selector: 'app-calendar-event-list',
   standalone: true,
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="event-list" #list>
@@ -78,6 +81,15 @@ import {
                 <span class="impact-badge" [attr.data-impact]="event.impact">
                   {{ content.impactLabel(event.impact) }}
                 </span>
+
+                <button
+                  type="button"
+                  class="event-ai-btn"
+                  [attr.aria-label]="'Analyze ' + title(event) + ' with AI'"
+                  (click)="analyzeEvent.emit(event)"
+                >
+                  <app-icon name="sparkles" [size]="14" />
+                </button>
               </li>
             }
           </ul>
@@ -92,7 +104,9 @@ import {
       .event-list::-webkit-scrollbar { display: none; }
       .day-heading { position: sticky; top: 0; z-index: 1; margin: 0; padding: var(--space-3) var(--space-2) var(--space-2); font-size: var(--font-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--text-secondary); background: color-mix(in srgb, var(--bg-surface) 94%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border-subtle); }
       .events { list-style: none; margin: 0; padding: 0; }
-      .event-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-2); border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 60%, transparent); }
+      .event-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-2); border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 60%, transparent); }
+      .event-ai-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border-subtle)); background: color-mix(in srgb, var(--accent) 10%, var(--bg-elevated)); color: var(--accent); cursor: pointer; }
+      .event-ai-btn:hover { background: var(--accent); color: var(--bg-primary); }
       .event-row:last-child { border-bottom: 0; }
       .event-row.past { opacity: 0.62; }
       .event-time { font-size: var(--font-sm); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
@@ -127,6 +141,7 @@ export class CalendarEventListComponent implements OnInit {
   readonly groups = input.required<EventDayGroup[]>();
   readonly selectedDate = input.required<string>();
   readonly timeZone = input.required<string>();
+  readonly analyzeEvent = output<CalendarEvent>();
 
   private readonly now = signal(Date.now());
 

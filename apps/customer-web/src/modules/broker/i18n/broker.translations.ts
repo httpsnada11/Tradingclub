@@ -2,9 +2,9 @@ import { Translations } from '../../../shared/i18n/languages';
 
 export const brokerTranslations: Translations = {
   en: {
-    'module.broker.name': 'Broker',
-    'module.broker.description': 'Connect and verify your broker account.',
+    'module.broker.name': 'MT5 & Trading',
+    'module.broker.description': 'Connect MT5 accounts, trade from web, and review performance.',
     'module.broker.pageDescription':
-      'Open, connect and verify your broker account from here once onboarding ships.',
+      'Manage connected MT5 terminals, place web orders, and analyze your trades with AI.',
   },
 };

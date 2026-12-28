@@ -45,6 +45,24 @@ public sealed class CalendarQuery : ICalendarQuery
             .ToList();
     }
 
+    public async Task<IReadOnlyList<CalendarEventSummary>> GetEventsInRangeAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        var events = await _calendar.GetEventsAsync(
+            fromUtc.ToUniversalTime(),
+            toUtc.ToUniversalTime(),
+            impact: null,
+            currency: string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant(),
+            cancellationToken);
+
+        return events
+            .Select(ToSummary)
+            .ToList();
+    }
+
     public async Task<CalendarEventSummary?> GetNextHighImpactAsync(CancellationToken cancellationToken)
     {
         var next = await _calendar.GetNextHighImpactAsync(cancellationToken);

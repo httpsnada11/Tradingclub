@@ -100,6 +100,13 @@
     }
   }
 
+  <app-ai-day-brief
+    #aiPanel
+    [externalDate]="facade.selectedDate()"
+    [currencyFilter]="facade.currencyFilter()"
+    [impactFilter]="facade.impactFilter()"
+  />
+
   <app-calendar-filters
     [impact]="facade.impactFilter()"
     [currency]="facade.currencyFilter()"
@@ -148,6 +155,7 @@
           [groups]="facade.groups()"
           [selectedDate]="facade.selectedDate()"
           [timeZone]="facade.timeZone"
+          (analyzeEvent)="onAnalyzeEvent($event)"
         />
       }
     }

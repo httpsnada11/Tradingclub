@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, inject, viewChild } from '@angular/core';
+import { AiDrawerStateService } from '../../../shared/ai/ai-drawer-state.service';
 import { EventBus } from '../../../shared/events/event-bus';
-import { ModuleRegistry } from '../../registry/module-registry';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { StateMessageComponent } from '../../../shared/ui/state-message/state-message.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { AiDayBriefComponent } from '../../dashboard/components/ai-day-brief/ai-day-brief.component';
 import { CalendarFacade } from '../calendar.facade';
 import { CalendarDateStripComponent } from '../components/date-strip/calendar-date-strip.component';
 import { CalendarEventListComponent } from '../components/event-list/calendar-event-list.component';
 import { CalendarFiltersComponent } from '../components/filters/calendar-filters.component';
 import { CalendarNextImpactComponent } from '../components/next-impact/calendar-next-impact.component';
 import { CalendarContentService } from '../i18n/calendar-content.service';
-import { ContentLanguage } from '../types/calendar.types';
+import { CalendarEvent, ContentLanguage } from '../types/calendar.types';
+import { localDateKey } from '../utils/calendar-date.utils';
 
 @Component({
   selector: 'app-calendar-page',
@@ -19,6 +20,7 @@ import { ContentLanguage } from '../types/calendar.types';
   imports: [
     CalendarNextImpactComponent,
     CalendarDateStripComponent,
+    AiDayBriefComponent,
     CalendarFiltersComponent,
     CalendarEventListComponent,
     SkeletonComponent,
@@ -32,8 +34,8 @@ import { ContentLanguage } from '../types/calendar.types';
 })
 export class CalendarPageComponent implements OnInit {
   private readonly eventBus = inject(EventBus);
-  private readonly registry = inject(ModuleRegistry);
-  private readonly router = inject(Router);
+  private readonly aiDrawer = inject(AiDrawerStateService);
+  private readonly aiPanel = viewChild<AiDayBriefComponent>('aiPanel');
 
   protected readonly content = inject(CalendarContentService);
   protected readonly facade = inject(CalendarFacade);
@@ -46,11 +48,22 @@ export class CalendarPageComponent implements OnInit {
     this.facade.init();
   }
 
+  protected onAnalyzeEvent(event: CalendarEvent): void {
+    const dateIso = localDateKey(event.startsAtUtc, this.facade.timeZone);
+    this.facade.selectDate(dateIso);
+    this.aiPanel()?.analyzeEvent(dateIso, event.currency, event.title.en);
+  }
+
   protected analyse(): void {
-    this.eventBus.publish('calendar.analyseRequested', this.facade.analysePayload());
-    const route = this.registry.routeFor('trading-ai');
-    if (route) {
-      void this.router.navigateByUrl(route);
-    }
+    const payload = this.facade.analysePayload();
+    this.eventBus.publish('calendar.analyseRequested', payload);
+    const currencyFilter = payload.currency !== 'all' ? payload.currency : undefined;
+    this.aiDrawer.openWith({
+      targetDate: payload.selectedDate,
+      currencies: currencyFilter,
+      symbol: currencyFilter === 'EUR' ? 'EURUSD' : currencyFilter === 'GBP' ? 'GBPUSD' : currencyFilter === 'JPY' ? 'USDJPY' : 'XAUUSD',
+      question: `Analyze all scheduled ${currencyFilter ?? 'macro'} economic events on ${payload.selectedDate} and their market volatility risk.`,
+      autoRun: true,
+    });
   }
 }
