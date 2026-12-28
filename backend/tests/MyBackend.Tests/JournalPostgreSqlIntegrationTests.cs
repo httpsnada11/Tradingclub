@@ -327,6 +327,45 @@ public sealed class JournalPostgreSqlIntegrationTests : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
+    [PostgresFact]
+    public async Task ManualTrade_OwnershipIsolationAndSoftDelete_OnPostgreSql()
+    {
+        await using var db = CreateContext();
+        var ownerId = Guid.NewGuid().ToString("N");
+        var otherId = Guid.NewGuid().ToString("N");
+        var now = DateTime.UtcNow;
+
+        db.Users.AddRange(
+            new User { Id = ownerId, FullName = "Owner", Email = $"own-{ownerId}@test.local", Role = "customer", CreatedAt = now, UpdatedAt = now },
+            new User { Id = otherId, FullName = "Other", Email = $"oth-{otherId}@test.local", Role = "customer", CreatedAt = now, UpdatedAt = now });
+        await db.SaveChangesAsync();
+
+        var service = new MyBackend.Modules.Journal.Application.JournalService(
+            new EfJournalStore(db),
+            TimeProvider.System);
+        var req = new MyBackend.Modules.Journal.Api.Customer.UpsertManualTradeRequest(
+            "XAUUSD", "buy", 1m, 2000m, null, now.AddHours(-1), null, 100m, null, null, "USD");
+
+        var created = (await service.CreateManualTradeAsync(ownerId, req, CancellationToken.None)).Value!;
+
+        // Other user gets NotFound on get/update/delete and empty list
+        Assert.Null(await service.GetTradeAsync(otherId, created.Id, CancellationToken.None));
+        Assert.Empty(await service.ListTradesAsync(otherId, null, null, null, 50, 0, CancellationToken.None));
+        Assert.Equal(MyBackend.Modules.Journal.Application.JournalServiceStatus.NotFound,
+            (await service.UpdateManualTradeAsync(otherId, created.Id, req, CancellationToken.None)).Status);
+        Assert.Equal(MyBackend.Modules.Journal.Application.JournalServiceStatus.NotFound,
+            await service.DeleteManualTradeAsync(otherId, created.Id, CancellationToken.None));
+
+        // Owner soft-deletes -> hidden from list/get, row still exists in PostgreSQL
+        Assert.Equal(MyBackend.Modules.Journal.Application.JournalServiceStatus.Ok,
+            await service.DeleteManualTradeAsync(ownerId, created.Id, CancellationToken.None));
+        Assert.Null(await service.GetTradeAsync(ownerId, created.Id, CancellationToken.None));
+        Assert.Empty(await service.ListTradesAsync(ownerId, null, null, null, 50, 0, CancellationToken.None));
+
+        var raw = await db.Set<TradeRecord>().AsNoTracking().SingleAsync(t => t.Id == created.Id);
+        Assert.NotNull(raw.DeletedAtUtc);
+    }
+
     private static async Task AssertUniqueViolationAsync(AppDbContext db, string expectedConstraint)
     {
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
@@ -467,6 +506,74 @@ public sealed class JournalPostgreSqlIntegrationTests : IAsyncLifetime
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         return new SeedIds(accountId, tradeId, entryId);
+    }
+
+    [PostgresFact]
+    public async Task PerformanceAggregates_PostgreSql_EnforcesIsolationCurrenciesAndDateFilters()
+    {
+        await using var db = CreateContext();
+        var userA = Guid.NewGuid().ToString("N");
+        var userB = Guid.NewGuid().ToString("N");
+        var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+
+        db.Users.AddRange(
+            new User { Id = userA, Email = $"{userA}@example.com", PasswordHash = "hash", FullName = "User A" },
+            new User { Id = userB, Email = $"{userB}@example.com", PasswordHash = "hash", FullName = "User B" });
+
+        db.Set<TradeRecord>().AddRange(
+            // User A USD winner: 100 - 5 = 95
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-5).AddHours(-1), ClosedAtUtc = now.AddDays(-5), RealizedPnl = 100m, Commission = -5m, Swap = 0m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A USD winner: 205
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-4).AddHours(-1), ClosedAtUtc = now.AddDays(-4), RealizedPnl = 205m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A USD loser: -100
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "EURUSD", Direction = "sell", Volume = 1m, OpenedAtUtc = now.AddDays(-3).AddHours(-1), ClosedAtUtc = now.AddDays(-3), RealizedPnl = -100m, Commission = 0m, Swap = 0m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A USD breakeven: 10 - 10 = 0
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "EURUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-2).AddHours(-1), ClosedAtUtc = now.AddDays(-2), RealizedPnl = 10m, Commission = -10m, Swap = 0m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A closed with null realized_pnl -> unscored
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "GBPUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-1).AddHours(-1), ClosedAtUtc = now.AddDays(-1), RealizedPnl = null, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A open trade -> openTrades (unaffected by period filter)
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "GBPUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-50), ClosedAtUtc = null, RealizedPnl = null, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A missing currency -> UNSPECIFIED
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-1).AddHours(-1), ClosedAtUtc = now.AddDays(-1), RealizedPnl = 50m, Currency = null, SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A outside 30d window
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-45).AddHours(-1), ClosedAtUtc = now.AddDays(-45), RealizedPnl = 500m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now },
+            // User A soft-deleted -> excluded
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userA, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-1).AddHours(-1), ClosedAtUtc = now.AddDays(-1), RealizedPnl = 9999m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now, DeletedAtUtc = now },
+            // User B -> isolated
+            new TradeRecord { Id = Guid.NewGuid(), UserId = userB, Platform = "manual", Source = "manual", Symbol = "XAUUSD", Direction = "buy", Volume = 1m, OpenedAtUtc = now.AddDays(-1).AddHours(-1), ClosedAtUtc = now.AddDays(-1), RealizedPnl = 8888m, Currency = "USD", SchemaVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now });
+        await db.SaveChangesAsync();
+
+        var service = new MyBackend.Modules.Journal.Application.JournalService(
+            new EfJournalStore(db),
+            TimeProvider.System);
+
+        var res = await service.GetPerformanceSummaryAsync(userA, "custom", now.AddDays(-30), now, null, null, null, CancellationToken.None);
+        Assert.Equal(MyBackend.Modules.Journal.Application.JournalServiceStatus.Ok, res.Status);
+        var summary = res.Value!;
+        Assert.Equal(6, summary.ClosedCount);
+        Assert.Equal(5, summary.ScoredTrades);
+        Assert.Equal(1, summary.UnscoredTrades);
+        Assert.Equal(1, summary.OpenTrades);
+
+        var usd = summary.ByCurrency.Single(c => c.Currency == "USD");
+        Assert.Equal(5, usd.ClosedCount);
+        Assert.Equal(4, usd.ScoredTrades);
+        Assert.Equal(1, usd.UnscoredTrades);
+        Assert.Equal(2, usd.WinningTrades);
+        Assert.Equal(1, usd.LosingTrades);
+        Assert.Equal(1, usd.BreakevenTrades);
+        Assert.Equal(66.67m, usd.WinRate);
+        Assert.Equal(300m, usd.TotalWinPnl);
+        Assert.Equal(-100m, usd.TotalLossPnl);
+        Assert.Equal(200m, usd.TotalNetPnl);
+        Assert.Equal(150m, usd.AverageWin);
+        Assert.Equal(-100m, usd.AverageLoss);
+        Assert.Equal(3m, usd.ProfitFactor);
+
+        var unspecified = summary.ByCurrency.Single(c => c.Currency == "UNSPECIFIED");
+        Assert.Equal(1, unspecified.ClosedCount);
+        Assert.Equal(50m, unspecified.TotalWinPnl);
+        Assert.Equal(50m, unspecified.TotalNetPnl);
     }
 
     private AppDbContext CreateContext()
