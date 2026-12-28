@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using MyBackend.Data;
 using MyBackend.Modules.AiAgent.Infrastructure;
 using MyBackend.Modules.Calendar.Contracts;
-using MyBackend.Modules.Dashboard.Contracts;
+using MyBackend.Modules.News.Contracts;
 using MyBackend.Shared.Security;
 
 namespace MyBackend.Modules.AiAgent.Api.Internal;
@@ -126,7 +126,7 @@ public static class InternalMarketDataApi
                 });
             }
 
-            var headlines = await newsQuery.GetLatestAsync(12, ct);
+            var headlines = await newsQuery.LatestHeadlinesAsync(12, ct);
             var matchedNews = headlines;
             if (resolvedSymbol.Length >= 3)
             {
@@ -144,12 +144,12 @@ public static class InternalMarketDataApi
             {
                 events.Add(new
                 {
-                    id = n.Id,
+                    id = n.Url,
                     kind = "news",
                     title = n.Title,
                     currency = (string?)null,
                     impact = "medium",
-                    publisher = n.Source,
+                    publisher = n.SourceName,
                     published_at_utc = n.PublishedAtUtc,
                     forecast = (string?)null,
                     bias = "neutral",

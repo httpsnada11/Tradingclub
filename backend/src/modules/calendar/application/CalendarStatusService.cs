@@ -33,7 +33,8 @@ public sealed class CalendarStatusService(
         }
 
         var threshold = TimeSpan.FromMinutes(Math.Max(1, _options.StaleAfterMinutes));
-        var stale = timeProvider.GetUtcNow() - state.LastReceivedUtc.Value > threshold;
+        var stale = timeProvider.GetUtcNow() - state.LastReceivedUtc.Value > threshold
+            || state.TerminalConnected == false;
         return new CalendarStatus(state.LastReceivedUtc, stale);
     }
 }

@@ -90,6 +90,11 @@
   color: var(--text-primary);
 }
 
+.ticker-unavailable {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 .ticker-time {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

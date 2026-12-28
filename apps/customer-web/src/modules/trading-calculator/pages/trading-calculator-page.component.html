@@ -1,0 +1,28 @@
+﻿<section class="calculator-page" [attr.aria-label]="t('module.trading-calculator.name')">
+  <div class="calculator-help">
+    <span>{{ t('tradingCalculator.help') }}</span>
+    @if (embed(); as target) {
+      <a class="calculator-link" [href]="target.url" target="_blank" rel="noopener noreferrer">
+        {{ t('tradingCalculator.openNewTab') }}
+      </a>
+    }
+  </div>
+
+  <app-embed-frame
+    class="calculator-frame-host"
+    [url]="embed()?.url ?? null"
+    [trustedUrl]="embed()?.trustedUrl ?? null"
+    [title]="t('tradingCalculator.frameTitle')"
+    [sandbox]="'allow-scripts allow-same-origin allow-forms allow-popups'"
+    [allow]="'clipboard-write; fullscreen'"
+    [referrerPolicy]="'strict-origin-when-cross-origin'"
+    [timeoutMs]="8000"
+    [loadingLabel]="t('tradingCalculator.loading')"
+    [timeoutMessage]="t('tradingCalculator.timeout')"
+    [timeoutDetail]="t('tradingCalculator.timeoutDetail')"
+    [retryLabel]="t('tradingCalculator.retry')"
+    [unavailableLabel]="t('tradingCalculator.invalid')"
+    [notConfiguredLabel]="t('tradingCalculator.invalid')"
+    [reloadToken]="reloadToken()">
+  </app-embed-frame>
+</section>

@@ -46,7 +46,9 @@ public sealed record CalendarEventInput(
     decimal? RevisedPrevious,
     long LastChangeId,
     string? ActualOutcome = null,
-    string? Period = null);
+    string? Period = null,
+    string? StartsAtServer = null,
+    int? ServerGmtOffsetSecondsAtSend = null);
 
 public enum CalendarUpsertKind
 {
@@ -57,7 +59,7 @@ public enum CalendarUpsertKind
 
 public sealed record CalendarUpsertResult(CalendarUpsertKind Kind, CalendarStoredEvent Event);
 
-public sealed record CalendarStoreState(DateTimeOffset? LastReceivedUtc, long? LastChangeId);
+public sealed record CalendarStoreState(DateTimeOffset? LastReceivedUtc, long? LastChangeId, bool? TerminalConnected);
 
 /// <summary>
 /// Storage port owned by the calendar module. The EF implementation lives in
@@ -67,6 +69,27 @@ public interface ICalendarEventStore
 {
     Task<IReadOnlyList<CalendarStoredEvent>> GetAllAsync(CancellationToken cancellationToken);
 
+    async Task<IReadOnlyList<CalendarStoredEvent>> GetRangeAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        EconomicImpact? impact,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        var rows = await GetAllAsync(cancellationToken);
+        var normalizedCurrency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
+
+        return rows
+            .Where(row => row.StartsAtUtc >= fromUtc && row.StartsAtUtc <= toUtc)
+            .Where(row => impact is null || row.Impact == impact)
+            .Where(row => normalizedCurrency is null
+                || string.Equals(row.Currency, normalizedCurrency, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.StartsAtUtc)
+            .ThenBy(row => row.SourceEventId)
+            .ThenBy(row => row.SourceValueId)
+            .ToList();
+    }
+
     Task<CalendarUpsertResult> UpsertAsync(
         CalendarStoredEvent item,
         CancellationToken cancellationToken);
@@ -74,6 +97,7 @@ public interface ICalendarEventStore
     Task RecordReceiptAsync(
         DateTimeOffset receivedAtUtc,
         long? lastChangeId,
+        bool? terminalConnected,
         CancellationToken cancellationToken);
 
     Task<CalendarStoreState> GetStateAsync(CancellationToken cancellationToken);

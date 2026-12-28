@@ -4,7 +4,8 @@ namespace MyBackend.Modules.Calendar.Api.Ingest;
 
 public sealed record CalendarIngestRequest(
     long? LastChangeId,
-    List<CalendarIngestEventDto>? Events);
+    List<CalendarIngestEventDto>? Events,
+    bool? TerminalConnected);
 
 public sealed record CalendarIngestEventDto(
     long SourceEventId,
@@ -24,7 +25,9 @@ public sealed record CalendarIngestEventDto(
     decimal? RevisedPrevious,
     long LastChangeId,
     string? ActualOutcome,
-    string? Period)
+    string? Period,
+    string? StartsAtServer,
+    int? ServerGmtOffsetSecondsAtSend)
 {
     public CalendarEventInput ToInput(long? batchChangeId) => new(
         SourceEventId,
@@ -44,7 +47,9 @@ public sealed record CalendarIngestEventDto(
         RevisedPrevious,
         LastChangeId != 0 ? LastChangeId : batchChangeId ?? 0,
         ActualOutcome,
-        Period);
+        Period,
+        StartsAtServer,
+        ServerGmtOffsetSecondsAtSend);
 }
 
 public sealed record CalendarIngestErrorDto(int Index, IReadOnlyList<string> Messages);

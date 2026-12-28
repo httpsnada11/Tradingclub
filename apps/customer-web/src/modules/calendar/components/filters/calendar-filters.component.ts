@@ -70,6 +70,7 @@ import { flagFor } from '../../utils/calendar-event.utils';
         justify-content: space-between;
         gap: var(--space-3);
         flex-wrap: wrap;
+        min-width: 0;
       }
 
       .filter-group {
@@ -77,6 +78,7 @@ import { flagFor } from '../../utils/calendar-event.utils';
         align-items: center;
         gap: var(--space-2);
         min-width: 0;
+        max-width: 100%;
       }
 
       .currency-scroll {
@@ -84,8 +86,11 @@ import { flagFor } from '../../utils/calendar-event.utils';
         align-items: center;
         gap: var(--space-2);
         width: 100%;
+        min-width: 0;
         max-width: 100%;
         overflow-x: auto;
+        touch-action: pan-x;
+        -webkit-overflow-scrolling: touch;
         padding: 2px;
         scrollbar-width: none;
         -ms-overflow-style: none;
@@ -176,8 +181,29 @@ import { flagFor } from '../../utils/calendar-event.utils';
           align-items: stretch;
         }
 
+        .filter-group {
+          align-self: stretch;
+          width: 100%;
+        }
+
         .currency-scroll {
+          flex: 1;
+          width: auto;
           max-width: none;
+          padding: var(--space-1);
+          margin: calc(var(--space-1) * -1);
+          -webkit-mask-image: linear-gradient(
+            to right,
+            #000 0,
+            #000 calc(100% - var(--space-4)),
+            transparent 100%
+          );
+          mask-image: linear-gradient(
+            to right,
+            #000 0,
+            #000 calc(100% - var(--space-4)),
+            transparent 100%
+          );
         }
       }
     `,

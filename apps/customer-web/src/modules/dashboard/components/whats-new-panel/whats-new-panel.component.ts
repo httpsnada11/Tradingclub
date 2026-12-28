@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
 import { StateMessageComponent } from '../../../../shared/ui/state-message/state-message.component';
@@ -8,7 +9,7 @@ import { FeedItem, SectionStatus } from '../../types/dashboard.types';
 @Component({
   selector: 'app-whats-new-panel',
   standalone: true,
-  imports: [SkeletonComponent, StateMessageComponent],
+  imports: [RouterLink, SkeletonComponent, StateMessageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whats-new-panel.component.html',
   styleUrl: './whats-new-panel.component.css',
@@ -29,5 +30,15 @@ export class WhatsNewPanelComponent {
 
   protected relative(value: string): string {
     return formatRelativeTime(value, new Date(), this.i18n.locale());
+  }
+
+  protected isSafeUrl(url: string | null | undefined): boolean {
+    if (!url) return false;
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
   }
 }

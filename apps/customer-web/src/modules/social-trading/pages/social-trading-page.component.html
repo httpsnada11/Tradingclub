@@ -1,0 +1,23 @@
+﻿<section class="social-page" [attr.aria-label]="t('module.social-trading.name')">
+  <h1 class="social-title">{{ t('module.social-trading.name') }}</h1>
+
+  <app-embed-frame
+    class="social-frame-host"
+    [url]="embed()?.url ?? null"
+    [trustedUrl]="embed()?.trustedUrl ?? null"
+    [title]="t('socialTrading.frameTitle')"
+    [sandbox]="'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-popups-to-escape-sandbox'"
+    [allow]="null"
+    [allowFullscreen]="true"
+    [referrerPolicy]="'strict-origin-when-cross-origin'"
+    [timeoutMs]="15000"
+    [loadingLabel]="t('socialTrading.loading')"
+    [timeoutMessage]="t('socialTrading.timeout')"
+    [timeoutDetail]="t('socialTrading.timeoutDetail')"
+    [retryLabel]="t('socialTrading.retry')"
+    [unavailableLabel]="t('socialTrading.invalid')"
+    [notConfigured]="!isConfigured()"
+    [notConfiguredLabel]="t('socialTrading.notConfigured')"
+    [reloadToken]="reloadToken()">
+  </app-embed-frame>
+</section>

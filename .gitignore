@@ -20,6 +20,14 @@ artifacts/
 # Environment & secrets
 .env
 .env*.local
+**/.env
+**/.env*.local
+appsettings.*.local.json
+**/appsettings.*.local.json
+**/appsettings.Local.json
+*.DotSettings.user
+secrets.json
+**/secrets.json
 
 # Logs & OS
 *.log

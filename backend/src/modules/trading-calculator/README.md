@@ -1,7 +1,7 @@
 # Trading Calculator
 
-Owner: Position sizing, risk and pip-value calculators.
+Owner: embedded TradeQuo calculator experience.
 
-Status: scaffold. The manifest is registered in `ScaffoldModuleCatalog`; no calculator logic exists yet.
+Status: embed-only. The manifest is registered in `ScaffoldModuleCatalog`; the customer web app renders TradeQuo's calculator in an iframe and this backend exposes no calculator endpoints.
 
-Prefer pure domain calculators with unit tests and no external dependencies. Expose `TradingCalculatorModule` when behaviour lands; if live pricing is needed, keep the data provider behind a port in `infrastructure`.
+A backend is needed only if TradeQuo ever requires signed or tokenised URLs. In that case, issue short-lived scoped URLs server-side, keep signing and validation behind a port in `infrastructure`, and never log tokens or signatures.

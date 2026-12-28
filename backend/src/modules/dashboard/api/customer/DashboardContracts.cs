@@ -30,7 +30,9 @@ public sealed record EconomicCalendarDto(
 
 public sealed record TickerResponse(
     IReadOnlyList<NewsHeadlineDto> News,
-    IReadOnlyList<EconomicCalendarDto> Calendar);
+    IReadOnlyList<EconomicCalendarDto> Calendar,
+    bool NewsAvailable,
+    bool CalendarAvailable);
 
 public sealed record FeedItemDto(
     string Id,
@@ -88,7 +90,9 @@ public static class DashboardMappings
                     item.Event,
                     item.Forecast,
                     item.Time))
-                .ToList());
+                .ToList(),
+            ticker.NewsAvailable,
+            ticker.CalendarAvailable);
 
     public static FeedResponse ToResponse(this FeedPage page) =>
         new(

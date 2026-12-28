@@ -5,6 +5,8 @@ using MyBackend.Modules.AiAgent.Infrastructure;
 using MyBackend.Modules.Broker.Domain;
 using MyBackend.Modules.Broker.Infrastructure;
 using MyBackend.Modules.Calendar.Infrastructure;
+using MyBackend.Modules.Events.Infrastructure;
+using MyBackend.Modules.News.Infrastructure;
 
 namespace MyBackend.Data;
 
@@ -31,5 +33,7 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyCalendarStorage();
         modelBuilder.ApplyAiAgentStorage();
         modelBuilder.ApplyBrokerStorage();
+        modelBuilder.ApplyEventsStorage();
+        modelBuilder.ApplyNewsStorage();
     }
 }

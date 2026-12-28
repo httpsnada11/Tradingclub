@@ -42,15 +42,57 @@
           [attr.aria-label]="i18n.t('dashboard.feed.title')"
         >
           @for (item of items(); track item.id) {
-            <li class="feed-item">
-              <div class="feed-meta">
-                <span class="feed-tag" [class.calendar]="item.type === 'calendar'">
-                  {{ i18n.t(item.type === 'calendar' ? 'dashboard.feed.tag.calendar' : 'dashboard.feed.tag.notification') }}
-                </span>
-                <span class="feed-time">{{ relative(item.occurredAt) }}</span>
-              </div>
-              <p class="feed-title">{{ item.title }}</p>
-              <p class="feed-subtitle">{{ item.subtitle }}</p>
+            <li class="feed-item" [class.feed-item--link]="item.type === 'calendar' || (item.type === 'news' && isSafeUrl(item.url))">
+              @if (item.type === 'calendar') {
+                <a class="feed-item__link" routerLink="/calendar">
+                  <div class="feed-meta">
+                    <span class="feed-tag calendar">
+                      {{ i18n.t('dashboard.feed.tag.calendar') }}
+                    </span>
+                    <span class="feed-time">{{ relative(item.occurredAt) }}</span>
+                  </div>
+                  <p class="feed-title">{{ item.title }}</p>
+                  <p class="feed-subtitle">{{ item.subtitle }}</p>
+                </a>
+              } @else if (item.type === 'news') {
+                @if (isSafeUrl(item.url)) {
+                  <a class="feed-item__link feed-item__link--news" [href]="item.url!" target="_blank" rel="noopener noreferrer"
+                    [attr.aria-label]="item.title + ' (' + i18n.t('dashboard.feed.opensInNewTab') + ')'">
+                    <div class="feed-meta">
+                      <span class="feed-tag news">{{ i18n.t('dashboard.feed.tag.news') }}</span>
+                      <span class="feed-time">{{ relative(item.occurredAt) }}</span>
+                    </div>
+                    <p class="feed-title feed-title--clamp">{{ item.title }}</p>
+                    @if (item.subtitle) {
+                      <p class="feed-subtitle feed-subtitle--clamp">{{ item.subtitle }}</p>
+                    }
+                    <span class="feed-open">
+                      <span>{{ i18n.t('dashboard.feed.open') }}</span>
+                      <svg class="feed-open__icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"/>
+                      </svg>
+                    </span>
+                  </a>
+                } @else {
+                  <div class="feed-meta">
+                    <span class="feed-tag news">{{ i18n.t('dashboard.feed.tag.news') }}</span>
+                    <span class="feed-time">{{ relative(item.occurredAt) }}</span>
+                  </div>
+                  <p class="feed-title feed-title--clamp">{{ item.title }}</p>
+                  @if (item.subtitle) {
+                    <p class="feed-subtitle feed-subtitle--clamp">{{ item.subtitle }}</p>
+                  }
+                }
+              } @else {
+                <div class="feed-meta">
+                  <span class="feed-tag">
+                    {{ i18n.t('dashboard.feed.tag.notification') }}
+                  </span>
+                  <span class="feed-time">{{ relative(item.occurredAt) }}</span>
+                </div>
+                <p class="feed-title">{{ item.title }}</p>
+                <p class="feed-subtitle">{{ item.subtitle }}</p>
+              }
             </li>
           }
         </ul>

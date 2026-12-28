@@ -1,0 +1,160 @@
+<section class="news-page">
+  <header class="news-page__header">
+    <div>
+      <h1 class="news-page__title">{{ i18n.t('module.news.name') }}</h1>
+    </div>
+    <div class="news-lang" role="group" aria-label="Language">
+      <button type="button" class="news-lang__btn" [class.is-active]="f.lang() === 'en'" (click)="f.setLang('en')" [attr.aria-pressed]="f.lang() === 'en'">{{ i18n.t('news.lang.en') }}</button>
+      <button type="button" class="news-lang__btn" [class.is-active]="f.lang() === 'es'" (click)="f.setLang('es')" [attr.aria-pressed]="f.lang() === 'es'">{{ i18n.t('news.lang.es') }}</button>
+    </div>
+  </header>
+
+  <div class="news-search">
+    <label class="news-search__label" for="news-search-input">{{ i18n.t('news.search.placeholder') }}</label>
+    <div class="news-search__wrap">
+      <span class="news-search__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </span>
+      <input id="news-search-input" class="news-search__input" type="search"
+        [value]="f.query()" (input)="onSearch($event)"
+        [placeholder]="i18n.t('news.search.placeholder')" autocomplete="off" />
+      <button *ngIf="f.query()" type="button" class="news-search__clear" (click)="f.clearSearch()" [attr.aria-label]="i18n.t('news.search.clear')">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="news-search__meta" *ngIf="f.status() === 'ready'">
+      {{ i18n.t('news.search.results', { count: f.items().length }) }}
+    </p>
+  </div>
+
+  <div class="news-tabs" role="tablist" aria-label="News filters">
+    <button *ngFor="let tab of tabs(); let i = index"
+      type="button" role="tab" class="news-tab"
+      [attr.id]="'news-tab-' + tab.id"
+      [attr.aria-selected]="f.activeTab() === tab.id"
+      [attr.tabindex]="f.activeTab() === tab.id ? 0 : -1"
+      [class.is-active]="f.activeTab() === tab.id"
+      (click)="f.setTab(tab.id)"
+      (keydown)="onTabKeydown($event, i)">
+      {{ tab.label }}
+    </button>
+  </div>
+
+  <button *ngIf="f.newCount() > 0" type="button" class="news-new-pill" (click)="f.loadNewPosts()">
+    {{ i18n.t('news.newPosts', { count: f.newCount() }) }}
+  </button>
+
+  <!-- Loading skeletons -->
+  <div *ngIf="f.status() === 'loading'" class="news-list" aria-busy="true" aria-live="polite">
+    <article class="news-card news-card--skeleton" *ngFor="let s of [1,2,3,4]">
+      <div class="news-card__head">
+        <div class="sk sk--avatar"></div>
+        <div class="sk-lines">
+          <div class="sk sk--line" style="width:40%"></div>
+          <div class="sk sk--line sk--sm" style="width:25%"></div>
+        </div>
+      </div>
+      <div class="sk sk--line" style="width:90%"></div>
+      <div class="sk sk--line" style="width:70%"></div>
+      <div class="sk sk--media"></div>
+    </article>
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="f.status() === 'error'" class="news-state news-state--error" role="alert">
+    <p>{{ i18n.t('news.state.error') }}</p>
+    <button type="button" class="news-btn" (click)="f.reload()">{{ i18n.t('news.action.retry') }}</button>
+  </div>
+
+  <!-- Empty -->
+  <div *ngIf="f.status() === 'ready' && f.items().length === 0" class="news-state">
+    <p class="news-state__title">{{ f.isSavedTab() ? i18n.t('news.state.savedEmpty') : i18n.t('news.state.empty') }}</p>
+    <p *ngIf="f.isSavedTab()" class="news-state__hint">{{ i18n.t('news.state.savedEmptyHint') }}</p>
+  </div>
+
+  <!-- Feed -->
+  <ul *ngIf="f.status() === 'ready' && f.items().length > 0" class="news-list" aria-label="News feed">
+    <li *ngFor="let item of f.visibleItems(); trackBy: trackById" class="news-list__item">
+      <article class="news-card">
+        <div class="news-card__head">
+          <div class="news-card__avatar" aria-hidden="true">
+            <span class="news-card__avatar-initial">{{ initial(item.sourceName) }}</span>
+          </div>
+          <div class="news-card__meta">
+            <div class="news-card__source-row">
+              <span class="news-card__source">{{ item.sourceName }}</span>
+              <span class="news-card__handle">@{{ item.sourceHandle }}</span>
+              <span class="news-card__dot" aria-hidden="true">&middot;</span>
+              <time class="news-card__time" [attr.datetime]="item.publishedAtUtc" [title]="fullDate(item.publishedAtUtc)">
+                {{ relativeTime(item.publishedAtUtc) }}
+              </time>
+            </div>
+            <div class="news-card__badges">
+              <span class="news-badge">{{ i18n.t('news.category.' + item.category) !== ('news.category.' + item.category) ? i18n.t('news.category.' + item.category) : item.category }}</span>
+              <span *ngFor="let t of item.tickers" class="news-badge news-badge--ticker">{{ t }}</span>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="news-card__title">
+          <a class="news-card__link" [href]="item.url" target="_blank" rel="noopener noreferrer">
+            {{ item.title }}
+          </a>
+        </h2>
+
+        <p *ngIf="item.summary" class="news-card__summary">{{ item.summary }}</p>
+
+        <div *ngIf="item.imageUrl" class="news-card__media">
+          <img class="news-card__img" [src]="item.imageUrl" [alt]="item.title" loading="lazy" referrerpolicy="no-referrer"
+            (error)="onImgError($event)" />
+        </div>
+
+        <div class="news-card__actions">
+          <a class="news-action" [href]="item.url" target="_blank" rel="noopener noreferrer">
+            <svg class="news-action__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"/></svg>
+            <span>{{ i18n.t('news.action.viewOriginal') }}</span>
+          </a>
+          <button #shareBtn type="button" class="news-action news-action--share" (click)="onShare(item, shareBtn)"
+            [disabled]="!sharePayload(item)"
+            [attr.aria-label]="i18n.t('news.action.shareHeadline', { title: item.title })"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="shareMenu()?.item?.id === item.id ? 'true' : null"
+            [attr.aria-controls]="shareMenu()?.item?.id === item.id ? 'news-share-menu' : null">
+            <svg class="news-action__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 16V3"/><path d="m8 7 4-4 4 4"/></svg>
+            <span>{{ i18n.t('news.action.share') }}</span>
+          </button>
+          <button type="button" class="news-action news-action--save" (click)="f.toggleSave(item)"
+            [attr.aria-pressed]="item.saved"
+            [attr.aria-label]="item.saved ? i18n.t('news.action.unsave') : i18n.t('news.action.save')">
+            <svg class="news-action__icon news-action__icon--bookmark" [class.is-saved]="item.saved" viewBox="0 0 24 24" width="18" height="18" [attr.fill]="item.saved ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
+            <span>{{ item.saved ? i18n.t('news.action.unsave') : i18n.t('news.action.save') }}</span>
+          </button>
+        </div>
+      </article>
+    </li>
+  </ul>
+
+  <div class="news-more" *ngIf="f.status() === 'ready' && f.items().length > 0">
+    <p *ngIf="f.moreError()" class="news-more__error" role="status">{{ i18n.t('news.state.error') }}</p>
+    <button *ngIf="f.hasMore()" type="button" class="news-btn news-btn--ghost" (click)="f.loadMore()" [disabled]="f.loadingMore()">
+      {{ f.loadingMore() ? '...' : i18n.t('news.action.loadMore') }}
+    </button>
+    <div #sentinel class="news-sentinel" aria-hidden="true"></div>
+  </div>
+
+  <app-news-share-menu
+    [open]="!!shareMenu()"
+    [label]="i18n.t('news.share.menuLabel')"
+    [targets]="shareTargets()"
+    [resolveLabel]="i18n.t.bind(i18n)"
+    (action)="onShareMenuAction($event)"
+    (close)="closeShareMenu($event)">
+  </app-news-share-menu>
+
+  <div class="news-toast" *ngIf="f.toast()" role="status" aria-live="polite">{{ f.toast() }}</div>
+
+  <button type="button" class="news-fab" (click)="analyse()">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l1.8 4.7L18.5 8.5l-4.7 1.8L12 15l-1.8-4.7L5.5 8.5l4.7-1.8L12 2Z"/><path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3Z"/></svg>
+    <span>{{ i18n.t('news.analyse') }}</span>
+  </button>
+</section>

@@ -23,15 +23,15 @@ public sealed class CalendarService : ICalendarService
         string? currency,
         CancellationToken cancellationToken)
     {
-        var events = await _provider.GetEventsAsync(cancellationToken);
         var normalizedCurrency = NormalizeCurrency(currency);
+        var events = await _provider.GetEventsAsync(
+            fromUtc,
+            toUtc,
+            impact,
+            normalizedCurrency,
+            cancellationToken);
 
         return events
-            .Where(item => item.StartsAtUtc >= fromUtc && item.StartsAtUtc <= toUtc)
-            .Where(item => impact is null || item.Impact == impact)
-            .Where(item =>
-                normalizedCurrency is null ||
-                string.Equals(item.Currency, normalizedCurrency, StringComparison.OrdinalIgnoreCase))
             .OrderBy(item => item.StartsAtUtc)
             .ThenBy(item => item.Id, StringComparer.Ordinal)
             .ToList();

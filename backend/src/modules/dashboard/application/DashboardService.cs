@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MyBackend.Modules.Dashboard.Domain;
 using MyBackend.Modules.Dashboard.Domain.Ports;
 using MyBackend.Shared.Events;
@@ -17,6 +19,7 @@ public sealed class DashboardService : IDashboardService
     private readonly IUpcomingEventsProvider _upcomingEvents;
     private readonly IEventBus _eventBus;
     private readonly TimeProvider _clock;
+    private readonly ILogger<DashboardService> _logger;
 
     public DashboardService(
         IBrokerStatusProvider brokerStatus,
@@ -25,7 +28,8 @@ public sealed class DashboardService : IDashboardService
         IFeedProvider feed,
         IUpcomingEventsProvider upcomingEvents,
         IEventBus eventBus,
-        TimeProvider clock)
+        TimeProvider clock,
+        ILogger<DashboardService>? logger = null)
     {
         _brokerStatus = brokerStatus;
         _news = news;
@@ -34,6 +38,7 @@ public sealed class DashboardService : IDashboardService
         _upcomingEvents = upcomingEvents;
         _eventBus = eventBus;
         _clock = clock;
+        _logger = logger ?? NullLogger<DashboardService>.Instance;
     }
 
     public async Task<UserGreeting> GetSummaryAsync(
@@ -51,12 +56,24 @@ public sealed class DashboardService : IDashboardService
 
     public async Task<DashboardTicker> GetTickerAsync(CancellationToken cancellationToken)
     {
-        var newsTask = _news.GetHeadlinesAsync(TickerTake, cancellationToken);
-        var calendarTask = _calendar.GetUpcomingAsync(TickerTake, cancellationToken);
+        var newsTask = LoadSourceAsync(
+            "news",
+            token => _news.GetHeadlinesAsync(TickerTake, token),
+            cancellationToken);
+        var calendarTask = LoadSourceAsync(
+            "calendar",
+            token => _calendar.GetUpcomingAsync(TickerTake, token),
+            cancellationToken);
 
         await Task.WhenAll(newsTask, calendarTask);
 
-        return new DashboardTicker(await newsTask, await calendarTask);
+        var news = await newsTask;
+        var calendar = await calendarTask;
+        return new DashboardTicker(
+            news.Rows,
+            calendar.Rows,
+            news.Available,
+            calendar.Available);
     }
 
     public Task<FeedPage> GetFeedAsync(int page, int pageSize, CancellationToken cancellationToken)
@@ -74,6 +91,27 @@ public sealed class DashboardService : IDashboardService
         return _upcomingEvents.GetUpcomingAsync(safeTake, cancellationToken);
     }
 
+    private async Task<TickerSourceResult<T>> LoadSourceAsync<T>(
+        string source,
+        Func<CancellationToken, Task<IReadOnlyList<T>>> loader,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await loader(cancellationToken);
+            return new TickerSourceResult<T>(rows, true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Dashboard ticker source {TickerSource} is unavailable.", source);
+            return new TickerSourceResult<T>(Array.Empty<T>(), false);
+        }
+    }
+
     private static string FirstName(string displayName)
     {
         var name = displayName.Trim();
@@ -85,4 +123,6 @@ public sealed class DashboardService : IDashboardService
         var space = name.IndexOf(' ');
         return space > 0 ? name[..space] : name;
     }
+
+    private sealed record TickerSourceResult<T>(IReadOnlyList<T> Rows, bool Available);
 }

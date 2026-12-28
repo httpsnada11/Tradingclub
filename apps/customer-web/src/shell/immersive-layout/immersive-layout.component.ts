@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { HeaderComponent } from '../header/header.component';
@@ -27,10 +27,20 @@ import { HeaderComponent } from '../header/header.component';
       }
 
       .immersive-main {
+        display: flex;
+        flex-direction: column;
         flex: 1;
         width: 100%;
         min-width: 0;
+        min-height: 0;
         padding-bottom: var(--safe-bottom);
+      }
+
+      @media (min-width: 769px) {
+        .immersive-layout {
+          height: 100dvh;
+          overflow: hidden;
+        }
       }
 
       .skip-link {

@@ -28,11 +28,6 @@ public static class DashboardModule
 
     public static IServiceCollection AddDashboardModule(this IServiceCollection services)
     {
-        services.AddHttpClient<FinnhubNewsProvider>(client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(12);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("TradingClub-XMarkets/2.0");
-        });
         services.AddHttpClient<ZoomUpcomingEventsProvider>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(12);
@@ -40,8 +35,7 @@ public static class DashboardModule
         });
 
         services.AddSingleton<IBrokerStatusProvider, UnlinkedBrokerStatusProvider>();
-        services.AddSingleton<INewsProvider>(sp => sp.GetRequiredService<FinnhubNewsProvider>());
-        services.AddSingleton<INewsQuery, NewsQuery>();
+        services.AddScoped<INewsProvider, NewsQueryTickerProvider>();
         services.AddScoped<ICalendarTickerProvider, CalendarQueryTickerProvider>();
         services.AddScoped<IFeedProvider, LiveFeedProvider>();
         services.AddSingleton<IUpcomingEventsProvider>(sp => sp.GetRequiredService<ZoomUpcomingEventsProvider>());

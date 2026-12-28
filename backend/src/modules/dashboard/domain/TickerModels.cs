@@ -16,4 +16,6 @@ public sealed record EconomicCalendarItem(
 
 public sealed record DashboardTicker(
     IReadOnlyList<NewsHeadline> News,
-    IReadOnlyList<EconomicCalendarItem> Calendar);
+    IReadOnlyList<EconomicCalendarItem> Calendar,
+    bool NewsAvailable = true,
+    bool CalendarAvailable = true);

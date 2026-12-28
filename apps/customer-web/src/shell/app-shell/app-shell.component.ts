@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
+import { ModuleRegistry } from '../../modules/registry/module-registry';
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { ChatButtonComponent } from '../chat-button/chat-button.component';
 import { FooterComponent } from '../footer/footer.component';
@@ -11,13 +14,15 @@ import { HeaderComponent } from '../header/header.component';
   imports: [RouterOutlet, HeaderComponent, FooterComponent, ChatButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="app-shell">
+    <div class="app-shell" [class.app-shell--full]="fullBleed()">
       <a class="skip-link" href="#main-content">{{ i18n.t('header.skipToContent') }}</a>
       <app-header />
       <main id="main-content" class="app-main">
         <router-outlet />
       </main>
-      <app-footer />
+      @if (!hideFooter()) {
+        <app-footer />
+      }
       <app-chat-button />
     </div>
   `,
@@ -38,6 +43,22 @@ import { HeaderComponent } from '../header/header.component';
         padding: var(--space-6);
         padding-inline: max(var(--space-6), var(--safe-left)) max(var(--space-6), var(--safe-right));
         padding-bottom: calc(var(--space-6) + var(--safe-bottom));
+      }
+
+      @media (min-width: 769px) {
+        .app-shell--full {
+          height: 100dvh;
+          overflow: hidden;
+        }
+      }
+
+      .app-shell--full .app-main {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        max-width: none;
+        margin: 0;
+        padding: 0;
       }
 
       .skip-link {
@@ -65,10 +86,31 @@ import { HeaderComponent } from '../header/header.component';
           padding-inline: max(var(--space-4), var(--safe-left)) max(var(--space-4), var(--safe-right));
           padding-bottom: calc(var(--space-6) + var(--safe-bottom));
         }
+
+        .app-shell--full .app-main {
+          padding: 0;
+        }
       }
     `,
   ],
 })
 export class AppShellComponent {
   protected readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
+  private readonly registry = inject(ModuleRegistry);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  private readonly currentManifest = computed(() =>
+    this.registry.currentForUrl(this.currentUrl()),
+  );
+
+  protected readonly fullBleed = computed(() => this.currentManifest()?.fullBleed === true);
+  protected readonly hideFooter = computed(() => this.currentManifest()?.hideFooter === true);
 }
