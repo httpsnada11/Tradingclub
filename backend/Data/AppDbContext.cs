@@ -6,6 +6,7 @@ using MyBackend.Modules.Broker.Domain;
 using MyBackend.Modules.Broker.Infrastructure;
 using MyBackend.Modules.Calendar.Infrastructure;
 using MyBackend.Modules.Events.Infrastructure;
+using MyBackend.Modules.Journal.Infrastructure;
 using MyBackend.Modules.News.Infrastructure;
 
 namespace MyBackend.Data;
@@ -35,5 +36,6 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyBrokerStorage();
         modelBuilder.ApplyEventsStorage();
         modelBuilder.ApplyNewsStorage();
+        modelBuilder.ApplyJournalStorage();
     }
 }
