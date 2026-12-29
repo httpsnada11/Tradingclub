@@ -1,4 +1,5 @@
 ﻿using MyBackend.Modules;
+using MyBackend.Modules.Brokers;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
@@ -38,6 +39,7 @@ builder.Services.AddScoped<AppDbContext>(services =>
 builder.Services.AddOpenApi();
 builder.Services.AddPlatformShared(builder.Configuration);
 
+builder.Services.AddBrokersModule();
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
 builder.Services.AddEventsModule();
@@ -98,6 +100,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .WithTags("System");
 
 app.MapModuleCatalog();
+app.MapBrokersModule();
 app.MapDashboardModule();
 app.MapCalendarModule();
 app.MapEventsModule();
