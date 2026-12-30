@@ -2,11 +2,13 @@ using MyBackend.Modules;
 using MyBackend.Modules.Academy;
 using MyBackend.Modules.AiAgent;
 using MyBackend.Modules.Broker;
+using MyBackend.Modules.Brokers;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
 using MyBackend.Modules.FirstSteps;
+using MyBackend.Modules.Journal;
 using MyBackend.Modules.News;
 using MyBackend.Modules.StrategiesScanners;
 using MyBackend.Modules.Zoom;
@@ -50,12 +52,14 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
             .WithExposedHeaders("Content-Range", "Accept-Ranges", "Content-Length");
 }));
 
+builder.Services.AddBrokersModule();
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
 builder.Services.AddBrokerModule();
 builder.Services.AddAiAgentModule(builder.Configuration);
 builder.Services.AddEventsModule();
 builder.Services.AddFirstStepsModule();
+builder.Services.AddJournalModule();
 builder.Services.AddZoomModule(builder.Configuration);
 builder.Services.AddNewsModule(builder.Configuration);
 builder.Services.AddStrategiesScannersModule();
@@ -66,6 +70,7 @@ builder.Services.AddSingleton(new ModuleRegistry(
     {
         DashboardModule.Manifest,
         FirstStepsModule.Manifest,
+        JournalModule.Manifest,
         CalendarModule.Manifest,
         AiAgentModule.Manifest,
         EventsModule.Manifest,
@@ -130,12 +135,14 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .WithTags("System");
 
 app.MapModuleCatalog();
+app.MapBrokersModule();
 app.MapDashboardModule();
 app.MapBrokerModule();
 app.MapCalendarModule();
 app.MapAiAgentModule();
 app.MapEventsModule();
 app.MapFirstStepsModule();
+app.MapJournalModule();
 app.MapNewsModule();
 app.MapStrategiesScannersModule();
 app.MapAcademyModule();

@@ -19,6 +19,7 @@ using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
 using MyBackend.Modules.FirstSteps;
+using MyBackend.Modules.Journal;
 using MyBackend.Modules.News;
 using MyBackend.Modules.StrategiesScanners;
 using MyBackend.Shared;
@@ -61,6 +62,7 @@ public sealed class ApiAuthorizationTests : IAsyncLifetime
             {
                 DashboardModule.Manifest,
                 FirstStepsModule.Manifest,
+                JournalModule.Manifest,
                 CalendarModule.Manifest,
                 AiAgentModule.Manifest,
                 EventsModule.Manifest,
