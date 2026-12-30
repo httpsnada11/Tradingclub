@@ -590,6 +590,71 @@ public sealed class AcademyApiTests : IAsyncLifetime
         using (var fourth = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/CERTMIN")) Assert.Equal(HttpStatusCode.TooManyRequests, (await _client.SendAsync(fourth)).StatusCode);
     }
 
+    [Fact]
+    public async Task Certificate_pdf_is_owner_only_and_renders_spanish_text()
+    {
+        var courseId = Guid.NewGuid();
+        await using (var db = await _dbFactory.CreateDbContextAsync())
+        {
+            db.Users.Add(new User { Id = "cust-pdf", FullName = "José Álvarez", Email = "jose@example.test", Role = "customer" });
+            db.AddRange(
+                new AcademyCourseRecord
+                {
+                    Id = courseId,
+                    Slug = "income-investing",
+                    TitleEn = "Income Investing",
+                    TitleEs = "Inversión y rentas",
+                    DescriptionEn = "d",
+                    DescriptionEs = "d",
+                    Level = "beginner",
+                    SortOrder = 9,
+                    IsPublished = true,
+                    CreatedAtUtc = DateTime.UtcNow,
+                    UpdatedAtUtc = DateTime.UtcNow
+                },
+                new AcademyCertificateRecord
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = "cust-pdf",
+                    CourseId = courseId,
+                    IssuedAtUtc = new DateTime(2026, 5, 4, 12, 0, 0, DateTimeKind.Utc),
+                    PublicCode = "PDFCERT"
+                });
+            await db.SaveChangesAsync();
+        }
+
+        using (var anonymous = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/PDFCERT/pdf"))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await _client.SendAsync(anonymous)).StatusCode);
+
+        using (var other = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/PDFCERT/pdf"))
+        {
+            AddCustomerToken(other, "cust-other");
+            Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(other)).StatusCode);
+        }
+
+        using var owner = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/PDFCERT/pdf?lang=es");
+        AddCustomerToken(owner, "cust-pdf");
+        var response = await _client.SendAsync(owner);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("tradingclub-certificate-income-investing.pdf", response.Content.Headers.ContentDisposition?.FileName ?? "");
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(bytes.Length > 1000);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
+    [Fact]
+    public void Certificate_pdf_qr_text_matches_code()
+    {
+        var url = AcademyCertificatePdf.BuildVerificationUrl("https://tradingclub.test/", "ABC 123");
+        Assert.Equal("https://tradingclub.test/verify/ABC%20123", url);
+        var pdf = AcademyCertificatePdf.Generate(
+            new AcademyCertificatePdfModel("José Álvarez", "Inversión y rentas", new DateTime(2026, 5, 4, 0, 0, 0, DateTimeKind.Utc), "ABC 123", url),
+            out var qrText);
+        Assert.Equal(url, qrText);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+    }
+
     private async Task SeedAsync()
     {
         await using var db = await _dbFactory.CreateDbContextAsync();

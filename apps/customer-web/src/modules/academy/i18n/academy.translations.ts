@@ -115,6 +115,9 @@ export type AcademyContentKey =
   | 'academy.certificate.issued'
   | 'academy.certificate.code'
   | 'academy.certificate.verifyNote'
+  | 'academy.certificate.downloadPdf'
+  | 'academy.certificate.downloading'
+  | 'academy.certificate.downloadError'
   | 'academy.duration.minutes'
   | 'academy.duration.seconds';
 
@@ -228,6 +231,9 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
     'academy.certificate.issued': 'Issued on',
     'academy.certificate.code': 'Verification code',
     'academy.certificate.verifyNote': 'Use this code to verify the certificate.',
+    'academy.certificate.downloadPdf': 'Download PDF',
+    'academy.certificate.downloading': 'Preparing PDF…',
+    'academy.certificate.downloadError': 'We could not download the PDF. Please try again.',
     'academy.duration.minutes': '{count} min',
     'academy.duration.seconds': '{count} s',
   },
@@ -338,6 +344,9 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
     'academy.certificate.issued': 'Emitido el',
     'academy.certificate.code': 'Código de verificación',
     'academy.certificate.verifyNote': 'Usa este código para verificar el certificado.',
+    'academy.certificate.downloadPdf': 'Descargar PDF',
+    'academy.certificate.downloading': 'Preparando PDF…',
+    'academy.certificate.downloadError': 'No pudimos descargar el PDF. Inténtalo de nuevo.',
     'academy.duration.minutes': '{count} min',
     'academy.duration.seconds': '{count} s',
   },

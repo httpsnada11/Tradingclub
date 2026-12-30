@@ -95,6 +95,13 @@ export class AcademyFacade {
   readonly progressError = this._progressError.asReadonly();
   readonly progressSavedAt = this._progressSavedAt.asReadonly();
 
+  private readonly _pdfLoadingCode = signal<string | null>(null);
+  private readonly _pdfError = signal(false);
+  private readonly _pdfErrorCode = signal<string | null>(null);
+  readonly pdfLoadingCode = this._pdfLoadingCode.asReadonly();
+  readonly pdfError = this._pdfError.asReadonly();
+  readonly pdfErrorCode = this._pdfErrorCode.asReadonly();
+
   private readonly _filters = signal<CourseFilters>({ q: '', level: 'all', language: 'all' });
   private readonly _appliedSearch = signal('');
   readonly filters = this._filters.asReadonly();
@@ -260,6 +267,42 @@ export class AcademyFacade {
 
   loadCertificate(code: string): void {
     this.loadSection(this._certificate, () => this.api.getCertificateByCode(code));
+  }
+
+  downloadCertificatePdf(code: string): void {
+    if (this._pdfLoadingCode() === code) return;
+    this._pdfLoadingCode.set(code);
+    this._pdfError.set(false);
+    this._pdfErrorCode.set(code);
+    this.api
+      .getCertificatePdf(code, this.language())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          if (response.body) this.saveBlob(response.body, this.pdfFileName(response.headers.get('Content-Disposition'), code));
+          this._pdfLoadingCode.set(null);
+          this._pdfErrorCode.set(null);
+        },
+        error: () => {
+          this._pdfError.set(true);
+          this._pdfLoadingCode.set(null);
+        },
+      });
+  }
+
+  private pdfFileName(disposition: string | null, code: string): string {
+    const match = disposition?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+    return match ? decodeURIComponent(match[1].replaceAll('"', '')) : `tradingclub-certificate-${code}.pdf`;
+  }
+
+  private saveBlob(blob: Blob, fileName: string): void {
+    if (typeof document === 'undefined') return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   ensureVideoUrl(lessonId: string, force = false): void {

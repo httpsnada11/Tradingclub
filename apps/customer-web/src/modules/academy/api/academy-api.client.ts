@@ -1,3 +1,4 @@
+import { HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '../../../shared/http/api-client';
@@ -80,5 +81,9 @@ export class AcademyApiClient {
 
   getCertificateByCode(code: string): Observable<CertificateDetail> {
     return this.api.get<CertificateDetail>(`${this.base}/certificates/${encodeURIComponent(code)}`);
+  }
+
+  getCertificatePdf(code: string, lang: ContentLanguage): Observable<HttpResponse<Blob>> {
+    return this.api.getBlob(`${this.base}/certificates/${encodeURIComponent(code)}/pdf`, { lang });
   }
 }

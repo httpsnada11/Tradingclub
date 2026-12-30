@@ -50,6 +50,8 @@ public sealed record AcademyCourseDetailDto(
 
 public sealed record AcademyMyCoursesDto(AcademyCourseCardDto? Continue, IReadOnlyList<AcademyCourseCardDto> Courses);
 
+public sealed record AcademyCertificatePdfFile(byte[] Content, string FileName);
+
 public sealed class AcademyService
 {
     private const int MaxPositionSeconds = 86400;
@@ -550,6 +552,31 @@ public sealed class AcademyService
             issuedAtUtc = cert.IssuedAtUtc,
             initials = Initials(fullName)
         });
+    }
+
+    public async Task<AcademyServiceResult<AcademyCertificatePdfFile>> GetCertificatePdfAsync(string userId, string code, string lang, CancellationToken cancellationToken)
+    {
+        var cert = await _store.GetCertificateByCodeAsync(code.Trim(), cancellationToken);
+        if (cert is null || !string.Equals(cert.UserId, userId, StringComparison.Ordinal))
+            return AcademyServiceResult<AcademyCertificatePdfFile>.Fail(404, "Certificate not found.");
+        var course = await _store.GetCourseByIdAsync(cert.CourseId, cancellationToken);
+        if (course is null) return AcademyServiceResult<AcademyCertificatePdfFile>.Fail(404, "Certificate not found.");
+        var learnerName = await _store.GetUserFullNameAsync(userId, cancellationToken) ?? "Tradingclub Learner";
+        var verificationUrl = AcademyCertificatePdf.BuildVerificationUrl(_options.PublicWebBaseUrl, cert.PublicCode);
+        var pdf = AcademyCertificatePdf.Generate(new AcademyCertificatePdfModel(
+            learnerName,
+            Pick(lang, course.TitleEn, course.TitleEs),
+            cert.IssuedAtUtc,
+            cert.PublicCode,
+            verificationUrl));
+        var slug = SafeFileNamePart(course.Slug);
+        return AcademyServiceResult<AcademyCertificatePdfFile>.Success(new AcademyCertificatePdfFile(pdf, $"tradingclub-certificate-{slug}.pdf"));
+    }
+
+    private static string SafeFileNamePart(string value)
+    {
+        var safe = new string(value.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch == '-').ToArray()).Trim('-');
+        return string.IsNullOrWhiteSpace(safe) ? "course" : safe;
     }
 
     internal static string Initials(string? fullName)

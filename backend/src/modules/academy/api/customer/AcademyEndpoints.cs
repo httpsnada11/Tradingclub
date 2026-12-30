@@ -88,6 +88,15 @@ public static class AcademyEndpoints
             return result.Ok ? Results.Ok(result.Value) : Problem(result);
         }).WithName("GetAcademyCertificateByCode").AllowAnonymous().RequireRateLimiting(AcademyRateLimit.CertificatePolicy); // public verification by code
 
+        group.MapGet("/certificates/{code}/pdf", async (HttpContext http, string code, [FromQuery] string? lang, AcademyService service, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store, private";
+            var result = await service.GetCertificatePdfAsync(GetUserId(http), code, NormalizeLang(lang), ct);
+            return result.Ok && result.Value is not null
+                ? Results.File(result.Value.Content, "application/pdf", result.Value.FileName)
+                : Problem(result);
+        }).WithName("GetAcademyCertificatePdf").RequireRateLimiting(AcademyRateLimit.CertificatePdfPolicy);
+
         return app;
     }
 

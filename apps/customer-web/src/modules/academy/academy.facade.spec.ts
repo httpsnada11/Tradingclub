@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -293,6 +293,40 @@ describe('AcademyFacade', () => {
     expect(facade.myCoursesState().data?.courses.map((item) => item.slug)).toEqual(['advanced-path', 'basics']);
     expect(facade.continueTarget()?.slug).toBe('advanced-path');
     expect(facade.inProgressCourses().map((item) => item.slug)).toEqual(['advanced-path', 'basics']);
+  });
+
+  it('downloads a certificate PDF and saves it with the server file name', () => {
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:certificate');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+
+    facade.downloadCertificatePdf('CERT2');
+    const request = http.expectOne(
+      (req) => req.method === 'GET' && new URL(req.url, 'http://localhost').pathname.endsWith('/api/academy/certificates/CERT2/pdf'),
+    );
+    expect(request.request.params.get('lang')).toBe('en');
+    expect(facade.pdfLoadingCode()).toBe('CERT2');
+
+    request.flush(new Blob(['%PDF'], { type: 'application/pdf' }), {
+      headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="tradingclub-certificate-basics.pdf"' }),
+    });
+
+    expect(URL.createObjectURL).toHaveBeenCalled();
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+    expect(facade.pdfLoadingCode()).toBeNull();
+    expect(facade.pdfError()).toBeFalse();
+  });
+
+  it('tracks certificate PDF download errors for retry', () => {
+    facade.downloadCertificatePdf('CERT1');
+    const request = http.expectOne(
+      (req) => req.method === 'GET' && new URL(req.url, 'http://localhost').pathname.endsWith('/api/academy/certificates/CERT1/pdf'),
+    );
+    request.flush(new Blob(['nope']), { status: 500, statusText: 'Server Error' });
+
+    expect(facade.pdfLoadingCode()).toBeNull();
+    expect(facade.pdfError()).toBeTrue();
+    expect(facade.pdfErrorCode()).toBe('CERT1');
   });
 
   it('falls back to the first in-progress course and excludes completed courses', () => {

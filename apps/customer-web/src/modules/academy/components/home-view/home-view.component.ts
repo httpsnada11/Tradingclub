@@ -206,10 +206,21 @@ import { AcademyContentService } from '../../i18n/academy-content.service';
                             <h3 class="academy__title">{{ cert.courseTitle || cert.courseSlug }}</h3>
                             <p class="academy__small">{{ cert.publicCode }} · {{ cert.issuedAtUtc.slice(0, 10) }}</p>
                           </div>
-                          <button type="button" class="academy__btn" (click)="facade.navigate({ kind: 'certificate', code: cert.publicCode })">{{ t('academy.home.viewCertificate') }}</button>
+                          <div class="academy__course-actions">
+                            <button type="button" class="academy__btn" (click)="facade.downloadCertificatePdf(cert.publicCode)" [disabled]="facade.pdfLoadingCode() === cert.publicCode">
+                              {{ facade.pdfLoadingCode() === cert.publicCode ? t('academy.certificate.downloading') : t('academy.certificate.downloadPdf') }}
+                            </button>
+                            <button type="button" class="academy__btn" (click)="facade.navigate({ kind: 'certificate', code: cert.publicCode })">{{ t('academy.home.viewCertificate') }}</button>
+                          </div>
                         </div>
                       }
                     </div>
+                    @if (facade.pdfError()) {
+                      <div class="academy__notice" role="alert">
+                        <p class="academy__muted">{{ t('academy.certificate.downloadError') }}</p>
+                        <button type="button" class="academy__btn" (click)="facade.downloadCertificatePdf(facade.pdfErrorCode() || '')">{{ t('academy.error.retry') }}</button>
+                      </div>
+                    }
                   }
                 }
               }

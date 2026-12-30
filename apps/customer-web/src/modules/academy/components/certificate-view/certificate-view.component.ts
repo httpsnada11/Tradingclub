@@ -33,10 +33,19 @@ import { AcademyContentService } from '../../i18n/academy-content.service';
               </p>
             </div>
           </div>
-          <div style="display: flex; justify-content: center; gap: var(--space-2); margin-top: var(--space-4)">
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4)">
+            <button type="button" class="academy__btn academy__btn--primary" (click)="facade.downloadCertificatePdf(code())" [disabled]="facade.pdfLoadingCode() === code()">
+              {{ facade.pdfLoadingCode() === code() ? t('academy.certificate.downloading') : t('academy.certificate.downloadPdf') }}
+            </button>
             <button type="button" class="academy__btn" (click)="print()">{{ t('academy.home.viewCertificate') }}</button>
             <button type="button" class="academy__btn" (click)="back()">{{ t('academy.nav.back') }}</button>
           </div>
+          @if (facade.pdfError()) {
+            <div class="academy__notice academy__section" role="alert">
+              <p class="academy__muted">{{ t('academy.certificate.downloadError') }}</p>
+              <button type="button" class="academy__btn" (click)="facade.downloadCertificatePdf(code())">{{ t('academy.error.retry') }}</button>
+            </div>
+          }
         }
       }
     }

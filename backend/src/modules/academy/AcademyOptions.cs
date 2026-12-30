@@ -9,6 +9,7 @@ public sealed class AcademyOptions
     public int QuizPassPoints { get; set; } = 20;
     public bool SeedDevelopmentData { get; set; } = true;
     public int CertificateRateLimitPerMinute { get; set; } = 30;
+    public string PublicWebBaseUrl { get; set; } = "http://localhost:4200";
 
     public VideoStorageOptions VideoStorage { get; set; } = new();
 }
