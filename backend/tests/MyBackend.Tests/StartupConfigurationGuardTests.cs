@@ -278,6 +278,61 @@ public sealed class StartupConfigurationGuardTests
     }
 
     [Fact]
+    public void Production_allows_default_or_mock_academy_video_storage_provider()
+    {
+        var settings = ValidProductionSettings();
+        StartupConfigurationGuard.Validate(Config(settings), Env("Production"));
+
+        settings["Academy:VideoStorage:Provider"] = "Mock";
+        StartupConfigurationGuard.Validate(Config(settings), Env("Production"));
+
+        settings["Academy:VideoStorage:Provider"] = "";
+        StartupConfigurationGuard.Validate(Config(settings), Env("Staging"));
+    }
+
+    [Fact]
+    public void Production_requires_s3_settings_when_academy_video_storage_is_s3()
+    {
+        var settings = ValidProductionSettings();
+        settings["Academy:VideoStorage:Provider"] = "S3Compatible";
+
+        var missingAll = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+        Assert.Contains("Academy:VideoStorage:Endpoint", missingAll.Message);
+        Assert.Contains("Academy:VideoStorage:Bucket", missingAll.Message);
+        Assert.Contains("Academy:VideoStorage:Region", missingAll.Message);
+        Assert.Contains("Academy:VideoStorage:AccessKey", missingAll.Message);
+        Assert.Contains("Academy:VideoStorage:SecretKey", missingAll.Message);
+
+        settings["Academy:VideoStorage:Endpoint"] = "https://s3.example.test";
+        settings["Academy:VideoStorage:Bucket"] = "academy-media";
+        settings["Academy:VideoStorage:Region"] = "us-east-1";
+        settings["Academy:VideoStorage:AccessKey"] = "test-access";
+        settings["Academy:VideoStorage:SecretKey"] = "test-secret";
+        StartupConfigurationGuard.Validate(Config(settings), Env("Production"));
+
+        settings.Remove("Academy:VideoStorage:Region");
+        var missingRegion = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env("Production")));
+        Assert.Contains("Academy:VideoStorage:Region", missingRegion.Message);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void Production_and_staging_reject_local_academy_video_storage(string environmentName)
+    {
+        var settings = ValidProductionSettings();
+        settings["Academy:VideoStorage:Provider"] = "LocalDisk";
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupConfigurationGuard.Validate(Config(settings), Env(environmentName)));
+
+        Assert.Contains("Academy:VideoStorage:Provider", exception.Message);
+        Assert.Contains("LocalDisk", exception.Message);
+    }
+
+    [Fact]
     public void Error_message_never_contains_setting_values()
     {
         var settings = ValidProductionSettings();

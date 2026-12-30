@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 namespace MyBackend.Startup;
@@ -11,6 +11,8 @@ public static class StartupConfigurationGuard
     private const string ConnectionStringGenericPlaceholder = "YOUR_";
     private const string JwtKeyPlaceholderMarker = "CHANGE_ME";
     private const string DefaultSeedAdminPassword = "Admin12345!";
+    private const string AcademyStorageProviderKey = "Academy:VideoStorage:Provider";
+    private const string MockVideoStorageProvider = "Mock";
 
     private static readonly string[] KnownProviderSettings =
     [
@@ -55,6 +57,20 @@ public static class StartupConfigurationGuard
             {
                 errors.Add($"{setting} is required but is empty.");
             }
+        }
+
+        var academyStorageProvider = configuration[AcademyStorageProviderKey]?.Trim();
+        if (string.Equals(academyStorageProvider, "S3Compatible", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(configuration["Academy:VideoStorage:Endpoint"])) errors.Add("Academy:VideoStorage:Endpoint is required when Academy:VideoStorage:Provider is S3Compatible.");
+            if (string.IsNullOrWhiteSpace(configuration["Academy:VideoStorage:Bucket"])) errors.Add("Academy:VideoStorage:Bucket is required when Academy:VideoStorage:Provider is S3Compatible.");
+            if (string.IsNullOrWhiteSpace(configuration["Academy:VideoStorage:Region"])) errors.Add("Academy:VideoStorage:Region is required when Academy:VideoStorage:Provider is S3Compatible.");
+            if (string.IsNullOrWhiteSpace(configuration["Academy:VideoStorage:AccessKey"])) errors.Add("Academy:VideoStorage:AccessKey is required when Academy:VideoStorage:Provider is S3Compatible.");
+            if (string.IsNullOrWhiteSpace(configuration["Academy:VideoStorage:SecretKey"])) errors.Add("Academy:VideoStorage:SecretKey is required when Academy:VideoStorage:Provider is S3Compatible.");
+        }
+        else if (string.Equals(academyStorageProvider, "LocalDisk", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add("Academy:VideoStorage:Provider must not be LocalDisk in Production/Staging.");
         }
 
         var calendarProvider = configuration["Calendar:Provider"]?.Trim();
@@ -134,7 +150,9 @@ public static class StartupConfigurationGuard
         var settings = new SortedSet<string>(KnownProviderSettings, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in configuration.AsEnumerable())
         {
-            if (value is not null && key.EndsWith(ProviderKeySuffix, StringComparison.OrdinalIgnoreCase))
+            if (value is not null
+                && key.EndsWith(ProviderKeySuffix, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(key, AcademyStorageProviderKey, StringComparison.OrdinalIgnoreCase))
             {
                 settings.Add(key);
             }

@@ -1,4 +1,5 @@
 @import "../../../packages/ui/styles/theme.css";
+@import "./modules/academy/academy.css";
 
 /* Layout tokens shared by every theme. Component styles should use these
  * (plus the colour tokens in theme.css) instead of hardcoding spacing or radii. */

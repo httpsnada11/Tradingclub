@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyBackend.Models;
+using MyBackend.Modules.Academy.Infrastructure;
 using MyBackend.Modules.Calendar.Infrastructure;
 using MyBackend.Modules.Events.Infrastructure;
 using MyBackend.Modules.News.Infrastructure;
@@ -21,5 +22,6 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyCalendarStorage();
         modelBuilder.ApplyEventsStorage();
         modelBuilder.ApplyNewsStorage();
+        modelBuilder.ApplyAcademyStorage();
     }
 }
