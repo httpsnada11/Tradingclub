@@ -2945,19 +2945,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
-            {
-                b.Navigation("Commands");
-
-                b.Navigation("Deals");
-
-                b.Navigation("OpenPositions");
-
-                b.Navigation("PendingOrders");
-
-                b.Navigation("SymbolQuotes");
-            });
-
         modelBuilder.Entity("MyBackend.Modules.Broker.Domain.OpenPosition", b =>
             {
                 b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
@@ -3005,9 +2992,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
             {
-                b.Navigation("Registrations");
-
-                b.Navigation("Sessions");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRegistrationRecord", b =>
@@ -3037,7 +3026,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
             {
-                b.Navigation("ZoomMeeting");
+                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventRecord", "Event")
+                    .WithMany("Sessions")
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Event");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionZoomMeetingRecord", b =>
@@ -3063,7 +3058,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
             {
-                b.Navigation("Trades");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_connected_accounts_users_user_id");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalAttachmentRecord", b =>
@@ -3087,13 +3087,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
             {
-                b.Navigation("Attachments");
-
-                b.Navigation("EntryTags");
-
-                b.Navigation("Notes");
-
-                b.Navigation("TradeLinks");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_entries_users_user_id");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTagRecord", b =>
@@ -3159,7 +3158,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
             {
-                b.Navigation("EntryTags");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_journal_tags_users_user_id");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeFillRecord", b =>
@@ -3176,9 +3180,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
             {
-                b.Navigation("EntryLinks");
+                b.HasOne("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", "ConnectedAccount")
+                    .WithMany("Trades")
+                    .HasForeignKey("ConnectedAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("FK_trades_connected_accounts_connected_account_id");
 
-                b.Navigation("Fills");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_trades_users_user_id");
+
+                b.Navigation("ConnectedAccount");
             });
 
         modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
@@ -3201,15 +3216,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("NewsItem");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentRecord", b =>
-            {
-                b.Navigation("ScannerHits");
-
-                b.Navigation("StrategyInstruments");
-
-                b.Navigation("SymbolMappings");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentSymbolMappingRecord", b =>
@@ -3265,16 +3271,26 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", b =>
             {
-                b.Navigation("Hits");
+                b.HasOne("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", "Strategy")
+                    .WithMany("Scanners")
+                    .HasForeignKey("StrategyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("FK_scanners_strategies_strategy_id");
 
-                b.Navigation("Runs");
-
-                b.Navigation("Subscriptions");
+                b.Navigation("Strategy");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRunRecord", b =>
             {
-                b.Navigation("Hits");
+                b.HasOne("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", "Scanner")
+                    .WithMany("Runs")
+                    .HasForeignKey("ScannerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("FK_scanner_runs_scanners_scanner_id");
+
+                b.Navigation("Scanner");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyInstrumentRecord", b =>
@@ -3300,9 +3316,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", b =>
             {
-                b.Navigation("Scanners");
-
-                b.Navigation("StrategyInstruments");
+                b.HasOne("MyBackend.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("FK_strategies_users_created_by_user_id");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.UserScannerSubscriptionRecord", b =>
@@ -3322,6 +3340,89 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("FK_user_scanner_subscriptions_users_user_id");
 
                 b.Navigation("Scanner");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
+            {
+                b.Navigation("Commands");
+
+                b.Navigation("Deals");
+
+                b.Navigation("OpenPositions");
+
+                b.Navigation("PendingOrders");
+
+                b.Navigation("SymbolQuotes");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
+            {
+                b.Navigation("Registrations");
+
+                b.Navigation("Sessions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
+            {
+                b.Navigation("ZoomMeeting");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
+            {
+                b.Navigation("Trades");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
+            {
+                b.Navigation("Attachments");
+
+                b.Navigation("EntryTags");
+
+                b.Navigation("Notes");
+
+                b.Navigation("TradeLinks");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
+            {
+                b.Navigation("EntryTags");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
+            {
+                b.Navigation("EntryLinks");
+
+                b.Navigation("Fills");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentRecord", b =>
+            {
+                b.Navigation("ScannerHits");
+
+                b.Navigation("StrategyInstruments");
+
+                b.Navigation("SymbolMappings");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", b =>
+            {
+                b.Navigation("Hits");
+
+                b.Navigation("Runs");
+
+                b.Navigation("Subscriptions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRunRecord", b =>
+            {
+                b.Navigation("Hits");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", b =>
+            {
+                b.Navigation("Scanners");
+
+                b.Navigation("StrategyInstruments");
             });
 
 #pragma warning restore 612, 618
