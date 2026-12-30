@@ -17,6 +17,7 @@ public static class AcademyModelBuilderExtensions
         course.Property(x => x.DescriptionEn).HasColumnName("description_en").HasMaxLength(4000).IsRequired();
         course.Property(x => x.DescriptionEs).HasColumnName("description_es").HasMaxLength(4000).IsRequired();
         course.Property(x => x.CoverObjectKey).HasColumnName("cover_object_key").HasMaxLength(500);
+        course.Property(x => x.Level).HasColumnName("level").HasMaxLength(20).IsRequired();
         course.Property(x => x.SortOrder).HasColumnName("sort_order");
         course.Property(x => x.IsPublished).HasColumnName("is_published");
         course.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");

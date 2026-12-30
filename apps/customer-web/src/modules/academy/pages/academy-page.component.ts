@@ -6,6 +6,7 @@ import { AcademyCourseViewComponent } from '../components/course-view/course-vie
 import { AcademyCoursesViewComponent } from '../components/courses-view/courses-view.component';
 import { AcademyHomeViewComponent } from '../components/home-view/home-view.component';
 import { AcademyLessonPlayerComponent } from '../components/lesson-player/lesson-player.component';
+import { AcademyMyCoursesViewComponent } from '../components/my-courses-view/my-courses-view.component';
 import { AcademyQuizViewComponent } from '../components/quiz-view/quiz-view.component';
 import { ContentLanguage } from '../types/academy.types';
 
@@ -15,6 +16,7 @@ import { ContentLanguage } from '../types/academy.types';
   imports: [
     AcademyHomeViewComponent,
     AcademyCoursesViewComponent,
+    AcademyMyCoursesViewComponent,
     AcademyCourseViewComponent,
     AcademyLessonPlayerComponent,
     AcademyQuizViewComponent,
@@ -68,10 +70,10 @@ import { ContentLanguage } from '../types/academy.types';
           <app-academy-home-view />
         }
         @case ('courses') {
-          <app-academy-courses-view [mine]="false" />
+          <app-academy-courses-view />
         }
         @case ('my-courses') {
-          <app-academy-courses-view [mine]="true" />
+          <app-academy-my-courses-view />
         }
         @case ('course') {
           <app-academy-course-view [slug]="courseSlug()" />

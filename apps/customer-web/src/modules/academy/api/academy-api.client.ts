@@ -8,6 +8,7 @@ import {
   AcademyHome,
   AcademyLessonDetail,
   AcademyMission,
+  AcademyMyCourses,
   AcademyQuizDetail,
   CertificateDetail,
   ContentLanguage,
@@ -28,8 +29,17 @@ export class AcademyApiClient {
     return this.api.get<AcademyHome>(`${this.base}/home`, { lang });
   }
 
-  getCourses(lang: ContentLanguage): Observable<AcademyCourseSummary[]> {
-    return this.api.get<AcademyCourseSummary[]>(`${this.base}/courses`, { lang });
+  getCourses(lang: ContentLanguage, filters?: { q?: string; level?: string; language?: string }): Observable<AcademyCourseSummary[]> {
+    return this.api.get<AcademyCourseSummary[]>(`${this.base}/courses`, {
+      lang,
+      q: filters?.q || null,
+      level: filters?.level && filters.level !== 'all' ? filters.level : null,
+      language: filters?.language && filters.language !== 'all' ? filters.language : null,
+    });
+  }
+
+  getMyCourses(lang: ContentLanguage): Observable<AcademyMyCourses> {
+    return this.api.get<AcademyMyCourses>(`${this.base}/my-courses`, { lang });
   }
 
   getCourse(slug: string, lang: ContentLanguage): Observable<AcademyCourseDetail> {

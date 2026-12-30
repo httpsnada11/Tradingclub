@@ -6,6 +6,7 @@ import {
 import { fakeAsync, tick, TestBed } from '@angular/core/testing';
 import { AcademyFacade } from './academy.facade';
 import { AcademyContentService } from './i18n/academy-content.service';
+import { AcademyCourseSummary, AcademyMyCourses } from './types/academy.types';
 
 const emptyHome = {
   continueLearning: null,
@@ -32,6 +33,26 @@ const lesson = {
   courseSlug: 'basics',
   quizzes: [],
 };
+
+function course(overrides: Partial<AcademyCourseSummary> = {}): AcademyCourseSummary {
+  return {
+    id: 'course-1',
+    slug: 'basics',
+    title: 'Market Basics',
+    description: 'Learn the market',
+    coverObjectKey: null,
+    level: 'beginner',
+    lessonCount: 4,
+    totalDurationMinutes: 30,
+    availableLanguages: ['en', 'es'],
+    progressPercent: 25,
+    completedLessons: 1,
+    isCompleted: false,
+    nextLesson: { id: 'lesson-1', title: 'First lesson', order: 1 },
+    lastActivityAt: '2026-12-01T10:00:00Z',
+    ...overrides,
+  };
+}
 
 describe('AcademyFacade', () => {
   let facade: AcademyFacade;
@@ -214,5 +235,74 @@ describe('AcademyFacade', () => {
 
     expect(facade.quizResult()?.passed).toBeTrue();
     expect(facade.quizResult()?.scorePercent).toBe(100);
+  });
+
+  it('filters courses by level, language, debounced search and reaches an empty state', fakeAsync(() => {
+    const basics = course();
+    const advanced = course({ id: 'course-2', slug: 'advanced-path', title: 'Advanced Path', description: 'Structure and risk', level: 'advanced', availableLanguages: ['en'], progressPercent: 0, completedLessons: 0 });
+    const spanishOnly = course({ id: 'course-3', slug: 'solo-es', title: 'Ruta en español', description: 'Contenido', availableLanguages: ['es'], progressPercent: 0, completedLessons: 0 });
+    const all = [basics, advanced, spanishOnly];
+
+    facade.navigate({ kind: 'courses' });
+    expectAcademy('GET', '/courses').flush(all);
+    expect(facade.filteredCourses().length).toBe(3);
+
+    facade.setLevel('advanced');
+    const levelRequest = expectAcademy('GET', '/courses');
+    expect(levelRequest.request.params.get('level')).toBe('advanced');
+    levelRequest.flush(all);
+    expect(facade.filteredCourses().map((item) => item.slug)).toEqual(['advanced-path']);
+
+    facade.setLanguageFilter('es');
+    const languageRequest = expectAcademy('GET', '/courses');
+    expect(languageRequest.request.params.get('language')).toBe('es');
+    languageRequest.flush(all);
+    expect(facade.filteredCourses()).toEqual([]);
+
+    facade.clearFilters();
+    expectAcademy('GET', '/courses').flush(all);
+    expect(facade.filteredCourses().length).toBe(3);
+
+    facade.setSearch('risk');
+    http.expectNone((request) => request.url.includes('/api/academy/courses'));
+    tick(249);
+    http.expectNone((request) => request.url.includes('/api/academy/courses'));
+    tick(1);
+    const searchRequest = expectAcademy('GET', '/courses');
+    expect(searchRequest.request.params.get('q')).toBe('risk');
+    searchRequest.flush(all);
+    expect(facade.filteredCourses().map((item) => item.slug)).toEqual(['advanced-path']);
+
+    facade.setSearch('nothing-matches');
+    tick(250);
+    expectAcademy('GET', '/courses').flush(all);
+    expect(facade.filteredCourses()).toEqual([]);
+  }));
+
+  it('loads my courses in server order and exposes the continue target', () => {
+    const advanced = course({ id: 'course-2', slug: 'advanced-path', title: 'Advanced Path', level: 'advanced' });
+    const basics = course();
+    const payload: AcademyMyCourses = { continue: advanced, courses: [advanced, basics] };
+
+    facade.navigate({ kind: 'my-courses' });
+    const request = expectAcademy('GET', '/my-courses');
+    expect(request.request.params.get('lang')).toBe('en');
+    request.flush(payload);
+
+    expect(facade.myCoursesState().status).toBe('ready');
+    expect(facade.myCoursesState().data?.courses.map((item) => item.slug)).toEqual(['advanced-path', 'basics']);
+    expect(facade.continueTarget()?.slug).toBe('advanced-path');
+    expect(facade.inProgressCourses().map((item) => item.slug)).toEqual(['advanced-path', 'basics']);
+  });
+
+  it('falls back to the first in-progress course and excludes completed courses', () => {
+    const completed = course({ id: 'course-3', slug: 'done', isCompleted: true, nextLesson: null, progressPercent: 100, completedLessons: 4 });
+    const inProgress = course({ id: 'course-2', slug: 'advanced-path', title: 'Advanced Path', level: 'advanced' });
+
+    facade.navigate({ kind: 'my-courses' });
+    expectAcademy('GET', '/my-courses').flush({ continue: null, courses: [completed, inProgress] });
+
+    expect(facade.continueTarget()?.slug).toBe('advanced-path');
+    expect(facade.inProgressCourses().map((item) => item.slug)).toEqual(['advanced-path']);
   });
 });

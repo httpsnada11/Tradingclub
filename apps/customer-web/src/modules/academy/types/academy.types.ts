@@ -6,15 +6,41 @@ export interface SectionState<T> {
   data: T | null;
 }
 
+export type CourseLevel = 'beginner' | 'intermediate' | 'advanced';
+export type CourseFilterLevel = 'all' | CourseLevel;
+
+export interface AcademyNextLesson {
+  id: string;
+  title: string;
+  order: number;
+}
+
 export interface AcademyCourseSummary {
   id: string;
   slug: string;
   title: string;
   description: string;
   coverObjectKey: string | null;
+  level: CourseLevel;
   lessonCount: number;
+  totalDurationMinutes: number;
+  availableLanguages: ContentLanguage[];
+  progressPercent: number;
   completedLessons: number;
   isCompleted: boolean;
+  nextLesson: AcademyNextLesson | null;
+  lastActivityAt: string | null;
+}
+
+export interface AcademyMyCourses {
+  continue: AcademyCourseSummary | null;
+  courses: AcademyCourseSummary[];
+}
+
+export interface CourseFilters {
+  q: string;
+  level: CourseFilterLevel;
+  language: 'all' | ContentLanguage;
 }
 
 export interface AcademyLessonSummary {

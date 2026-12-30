@@ -11,6 +11,8 @@ export const academyTranslations: Translations = {
 export type AcademyContentKey =
   | 'academy.title'
   | 'academy.lang.aria'
+  | 'academy.language.en'
+  | 'academy.language.es'
   | 'academy.nav.home'
   | 'academy.nav.courses'
   | 'academy.nav.myCourses'
@@ -49,6 +51,28 @@ export type AcademyContentKey =
   | 'academy.courses.lessons'
   | 'academy.courses.completedTag'
   | 'academy.courses.open'
+  | 'academy.courses.searchLabel'
+  | 'academy.courses.searchPlaceholder'
+  | 'academy.courses.levelLabel'
+  | 'academy.courses.level.all'
+  | 'academy.courses.level.beginner'
+  | 'academy.courses.level.intermediate'
+  | 'academy.courses.level.advanced'
+  | 'academy.courses.languageLabel'
+  | 'academy.courses.language.all'
+  | 'academy.courses.minutes'
+  | 'academy.courses.languages'
+  | 'academy.courses.resultCount'
+  | 'academy.courses.emptyFiltersTitle'
+  | 'academy.courses.emptyFiltersMessage'
+  | 'academy.courses.clearFilters'
+  | 'academy.myCourses.pickupTitle'
+  | 'academy.myCourses.nextLesson'
+  | 'academy.myCourses.inProgress'
+  | 'academy.myCourses.emptyTitle'
+  | 'academy.myCourses.emptyMessage'
+  | 'academy.myCourses.browseCourses'
+  | 'academy.myCourses.start'
   | 'academy.course.lessons'
   | 'academy.course.quizzes'
   | 'academy.course.lessonDuration'
@@ -100,6 +124,8 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
   en: {
     'academy.title': 'Academy',
     'academy.lang.aria': 'Content language',
+    'academy.language.en': 'English',
+    'academy.language.es': 'Spanish',
     'academy.nav.home': 'Home',
     'academy.nav.courses': 'All courses',
     'academy.nav.myCourses': 'My courses',
@@ -138,6 +164,28 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
     'academy.courses.lessons': '{count} lessons',
     'academy.courses.completedTag': 'Completed',
     'academy.courses.open': 'Open course',
+    'academy.courses.searchLabel': 'Search courses',
+    'academy.courses.searchPlaceholder': 'Search by title or topic…',
+    'academy.courses.levelLabel': 'Filter by level',
+    'academy.courses.level.all': 'All levels',
+    'academy.courses.level.beginner': 'Beginner',
+    'academy.courses.level.intermediate': 'Intermediate',
+    'academy.courses.level.advanced': 'Advanced',
+    'academy.courses.languageLabel': 'Available in',
+    'academy.courses.language.all': 'All languages',
+    'academy.courses.minutes': '{count} min',
+    'academy.courses.languages': 'Languages: {codes}',
+    'academy.courses.resultCount': '{count} course(s)',
+    'academy.courses.emptyFiltersTitle': 'No courses match your filters',
+    'academy.courses.emptyFiltersMessage': 'Try a different search or reset the filters to see the full catalogue.',
+    'academy.courses.clearFilters': 'Clear filters',
+    'academy.myCourses.pickupTitle': 'Pick up where you left off',
+    'academy.myCourses.nextLesson': 'Next: {title}',
+    'academy.myCourses.inProgress': 'In progress ({count})',
+    'academy.myCourses.emptyTitle': 'Your courses will appear here',
+    'academy.myCourses.emptyMessage': 'Start any course and we will keep your place so you can continue anytime.',
+    'academy.myCourses.browseCourses': 'Browse courses',
+    'academy.myCourses.start': 'Start',
     'academy.course.lessons': 'Lessons',
     'academy.course.quizzes': 'Quizzes',
     'academy.course.lessonDuration': '{minutes} min',
@@ -186,6 +234,8 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
   es: {
     'academy.title': 'Academia',
     'academy.lang.aria': 'Idioma del contenido',
+    'academy.language.en': 'Inglés',
+    'academy.language.es': 'Español',
     'academy.nav.home': 'Inicio',
     'academy.nav.courses': 'Todos los cursos',
     'academy.nav.myCourses': 'Mis cursos',
@@ -224,6 +274,28 @@ export const academyContent: Record<ContentLanguage, AcademyContentDictionary> =
     'academy.courses.lessons': '{count} lecciones',
     'academy.courses.completedTag': 'Completado',
     'academy.courses.open': 'Abrir curso',
+    'academy.courses.searchLabel': 'Buscar cursos',
+    'academy.courses.searchPlaceholder': 'Busca por título o tema…',
+    'academy.courses.levelLabel': 'Filtrar por nivel',
+    'academy.courses.level.all': 'Todos los niveles',
+    'academy.courses.level.beginner': 'Inicial',
+    'academy.courses.level.intermediate': 'Intermedio',
+    'academy.courses.level.advanced': 'Avanzado',
+    'academy.courses.languageLabel': 'Disponible en',
+    'academy.courses.language.all': 'Todos los idiomas',
+    'academy.courses.minutes': '{count} min',
+    'academy.courses.languages': 'Idiomas: {codes}',
+    'academy.courses.resultCount': '{count} curso(s)',
+    'academy.courses.emptyFiltersTitle': 'Ningún curso coincide con los filtros',
+    'academy.courses.emptyFiltersMessage': 'Prueba otra búsqueda o restablece los filtros para ver todo el catálogo.',
+    'academy.courses.clearFilters': 'Quitar filtros',
+    'academy.myCourses.pickupTitle': 'Retoma donde lo dejaste',
+    'academy.myCourses.nextLesson': 'Siguiente: {title}',
+    'academy.myCourses.inProgress': 'En curso ({count})',
+    'academy.myCourses.emptyTitle': 'Tus cursos aparecerán aquí',
+    'academy.myCourses.emptyMessage': 'Empieza cualquier curso y guardaremos tu progreso para que puedas continuar cuando quieras.',
+    'academy.myCourses.browseCourses': 'Explorar cursos',
+    'academy.myCourses.start': 'Empezar',
     'academy.course.lessons': 'Lecciones',
     'academy.course.quizzes': 'Cuestionarios',
     'academy.course.lessonDuration': '{minutes} min',

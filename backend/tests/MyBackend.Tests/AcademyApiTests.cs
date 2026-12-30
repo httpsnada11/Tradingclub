@@ -233,16 +233,152 @@ public sealed class AcademyApiTests : IAsyncLifetime
         Assert.NotNull(fake.LastGetRequest);
         Assert.NotNull(fake.LastPutRequest);
     }
+    [Fact]
+    public async Task Course_list_and_detail_include_level_metrics_and_next_lesson()
+    {
+        var lessonId = await GetLessonIdAsync("foundations", "Text lesson");
+        using var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?lang=en");
+        AddCustomerToken(listReq, "cust-fields");
+        var listRes = await _client.SendAsync(listReq);
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+        var list = JsonDocument.Parse(await listRes.Content.ReadAsStringAsync()).RootElement;
+        var foundations = list.EnumerateArray().Single(c => c.GetProperty("slug").GetString() == "foundations");
+        Assert.Equal("beginner", foundations.GetProperty("level").GetString());
+        Assert.Equal(2, foundations.GetProperty("lessonCount").GetInt32());
+        Assert.Equal(2, foundations.GetProperty("totalDurationMinutes").GetInt32());
+        Assert.Equal(new[] { "en", "es" }, foundations.GetProperty("availableLanguages").EnumerateArray().Select(x => x.GetString()).ToArray());
+        Assert.Equal(0, foundations.GetProperty("progressPercent").GetInt32());
+        Assert.Equal(0, foundations.GetProperty("completedLessons").GetInt32());
+        Assert.False(foundations.GetProperty("isCompleted").GetBoolean());
+        Assert.Equal("Text lesson", foundations.GetProperty("nextLesson").GetProperty("title").GetString());
+        Assert.Equal(1, foundations.GetProperty("nextLesson").GetProperty("order").GetInt32());
+        Assert.Equal(lessonId, foundations.GetProperty("nextLesson").GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, foundations.GetProperty("lastActivityAt").ValueKind);
+
+        using var detailReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses/foundations?lang=es");
+        AddCustomerToken(detailReq, "cust-fields");
+        var detailRes = await _client.SendAsync(detailReq);
+        Assert.Equal(HttpStatusCode.OK, detailRes.StatusCode);
+        var detail = JsonDocument.Parse(await detailRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("beginner", detail.GetProperty("level").GetString());
+        Assert.Equal(2, detail.GetProperty("totalDurationMinutes").GetInt32());
+        Assert.Equal(2, detail.GetProperty("lessonCount").GetInt32());
+        Assert.Equal("Leccion texto", detail.GetProperty("nextLesson").GetProperty("title").GetString());
+        Assert.Equal(2, detail.GetProperty("lessons").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Course_filters_support_q_level_and_language()
+    {
+        using var qReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?q=FUNDAMENTOS");
+        AddCustomerToken(qReq, "cust-filter");
+        var qJson = JsonDocument.Parse(await (await _client.SendAsync(qReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(new[] { "foundations" }, qJson.EnumerateArray().Select(c => c.GetProperty("slug").GetString()).ToArray());
+
+        using var descReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?q=MARKET%20STRUCTURE");
+        AddCustomerToken(descReq, "cust-filter");
+        var descJson = JsonDocument.Parse(await (await _client.SendAsync(descReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(new[] { "advanced-path" }, descJson.EnumerateArray().Select(c => c.GetProperty("slug").GetString()).ToArray());
+
+        using var levelReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?level=advanced");
+        AddCustomerToken(levelReq, "cust-filter");
+        var levelJson = JsonDocument.Parse(await (await _client.SendAsync(levelReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(new[] { "advanced-path" }, levelJson.EnumerateArray().Select(c => c.GetProperty("slug").GetString()).ToArray());
+
+        using var langReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?language=es");
+        AddCustomerToken(langReq, "cust-filter");
+        var langJson = JsonDocument.Parse(await (await _client.SendAsync(langReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(new[] { "foundations" }, langJson.EnumerateArray().Select(c => c.GetProperty("slug").GetString()).ToArray());
+
+        using var noneReq = new HttpRequestMessage(HttpMethod.Get, "/api/academy/courses?q=not-a-course");
+        AddCustomerToken(noneReq, "cust-filter");
+        var noneJson = JsonDocument.Parse(await (await _client.SendAsync(noneReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Empty(noneJson.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Admin_can_create_and_update_course_level()
+    {
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/admin/academy/courses")
+        { Content = JsonContent.Create(new { slug = "intermediate-lab", titleEn = "Intermediate Lab", level = "intermediate", isPublished = true }) };
+        AddToken(create, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var created = await _client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("intermediate", createdJson.GetProperty("level").GetString());
+
+        using var invalid = new HttpRequestMessage(HttpMethod.Post, "/api/admin/academy/courses")
+        { Content = JsonContent.Create(new { slug = "bad-level", titleEn = "Bad", level = "expert" }) };
+        AddToken(invalid, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(invalid)).StatusCode);
+
+        var id = createdJson.GetProperty("id").GetGuid();
+        using var update = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/academy/courses/{id}")
+        { Content = JsonContent.Create(new { level = "ADVANCED" }) };
+        AddToken(update, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var updated = await _client.SendAsync(update);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal("advanced", JsonDocument.Parse(await updated.Content.ReadAsStringAsync()).RootElement.GetProperty("level").GetString());
+    }
+
+    [Fact]
+    public async Task My_courses_orders_by_last_activity_and_returns_continue_target()
+    {
+        var foundationsLesson1 = await GetLessonIdAsync("foundations", "Text lesson");
+        var advancedLesson1 = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1");
+        var now = DateTime.UtcNow;
+        await using (var db = await _dbFactory.CreateDbContextAsync())
+        {
+            db.Set<AcademyLessonProgressRecord>().AddRange(
+                new AcademyLessonProgressRecord { UserId = "cust-my", LessonId = foundationsLesson1, IsCompleted = true, LastWatchedAtUtc = now.AddMinutes(-20) },
+                new AcademyLessonProgressRecord { UserId = "cust-my", LessonId = advancedLesson1, IsCompleted = false, LastWatchedAtUtc = now.AddMinutes(-2) });
+            await db.SaveChangesAsync();
+        }
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/academy/my-courses?lang=en");
+        AddCustomerToken(req, "cust-my");
+        var res = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        var courses = json.GetProperty("courses").EnumerateArray().ToList();
+        Assert.Equal(2, courses.Count);
+        Assert.Equal("advanced-path", courses[0].GetProperty("slug").GetString());
+        Assert.Equal("foundations", courses[1].GetProperty("slug").GetString());
+        Assert.Equal("Structure basics", courses[0].GetProperty("nextLesson").GetProperty("title").GetString());
+        Assert.Equal("Video lesson", courses[1].GetProperty("nextLesson").GetProperty("title").GetString());
+        Assert.Equal(50, courses[1].GetProperty("progressPercent").GetInt32());
+        Assert.Equal("advanced-path", json.GetProperty("continue").GetProperty("slug").GetString());
+        Assert.Equal("Structure basics", json.GetProperty("continue").GetProperty("nextLesson").GetProperty("title").GetString());
+        Assert.NotEqual(JsonValueKind.Null, courses[0].GetProperty("lastActivityAt").ValueKind);
+
+        var lesson2 = await GetLessonIdAsync("foundations", "Video lesson");
+        await CompleteVideoLessonAsync("cust-my-complete", lesson2);
+        await using (var db = await _dbFactory.CreateDbContextAsync())
+        {
+            db.Set<AcademyLessonProgressRecord>().Add(new AcademyLessonProgressRecord { UserId = "cust-my-complete", LessonId = foundationsLesson1, IsCompleted = true, LastWatchedAtUtc = now });
+            await db.SaveChangesAsync();
+        }
+        using var req2 = new HttpRequestMessage(HttpMethod.Get, "/api/academy/my-courses?lang=en");
+        AddCustomerToken(req2, "cust-my-complete");
+        var json2 = JsonDocument.Parse(await (await _client.SendAsync(req2)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Single(json2.GetProperty("courses").EnumerateArray());
+        Assert.True(json2.GetProperty("courses")[0].GetProperty("isCompleted").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, json2.GetProperty("continue").ValueKind);
+    }
+
     private async Task SeedAsync()
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
         var now = DateTime.UtcNow;
-        var course = new AcademyCourseRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), Slug = "foundations", TitleEn = "Foundations", TitleEs = "Fundamentos", DescriptionEn = "desc", DescriptionEs = "desc es", SortOrder = 1, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
+        var course = new AcademyCourseRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), Slug = "foundations", TitleEn = "Foundations", TitleEs = "Fundamentos", DescriptionEn = "desc", DescriptionEs = "desc es", Level = "beginner", SortOrder = 1, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
         var lesson1 = new AcademyLessonRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), CourseId = course.Id, TitleEn = "Text lesson", TitleEs = "Leccion texto", DescriptionEn = "d", DescriptionEs = "d", SortOrder = 1, IsPublished = true, DurationSeconds = 0, CreatedAtUtc = now, UpdatedAtUtc = now };
         var lesson2 = new AcademyLessonRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"), CourseId = course.Id, TitleEn = "Video lesson", TitleEs = "Leccion video", DescriptionEn = "d", DescriptionEs = "d", SortOrder = 2, IsPublished = true, DurationSeconds = 100, VideoObjectKey = "academy/lessons/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2/video.mp4", CreatedAtUtc = now, UpdatedAtUtc = now };
+        var course2 = new AcademyCourseRecord { Id = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), Slug = "advanced-path", TitleEn = "Advanced Path", TitleEs = "", DescriptionEn = "deep dive into market structure", DescriptionEs = "", Level = "advanced", SortOrder = 2, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
+        var lesson3 = new AcademyLessonRecord { Id = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1"), CourseId = course2.Id, TitleEn = "Structure basics", TitleEs = "", DescriptionEn = "d", DescriptionEs = "", SortOrder = 1, IsPublished = true, DurationSeconds = 1800, CreatedAtUtc = now, UpdatedAtUtc = now };
+        var lesson4 = new AcademyLessonRecord { Id = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), CourseId = course2.Id, TitleEn = "Execution models", TitleEs = "", DescriptionEn = "d", DescriptionEs = "", SortOrder = 2, IsPublished = true, DurationSeconds = 1200, CreatedAtUtc = now, UpdatedAtUtc = now };
         var quiz = new AcademyQuizRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa10"), CourseId = course.Id, TitleEn = "Quiz", TitleEs = "Quiz", PassPercent = 70, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
         var q1 = new AcademyQuestionRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11"), QuizId = quiz.Id, SortOrder = 1, TextEn = "Q1", TextEs = "P1", OptionsJson = "[{\"en\":\"A\",\"es\":\"A\"},{\"en\":\"B\",\"es\":\"B\"}]", CorrectOptionIndex = 1 };
-        db.AddRange(course, lesson1, lesson2, quiz, q1);
+        db.AddRange(course, lesson1, lesson2, course2, lesson3, lesson4, quiz, q1);
         await db.SaveChangesAsync();
     }
 

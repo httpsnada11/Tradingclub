@@ -90,9 +90,9 @@ internal sealed class AcademySeedHostedService(IServiceProvider services, IHostE
         var now = DateTime.UtcNow;
         var courses = new[]
         {
-            SeedCourse("trading-foundations", "Trading Foundations", "Fundamentos de trading", "Learn the core market concepts step by step.", "Aprende los conceptos basicos del mercado paso a paso.", 1, now),
-            SeedCourse("risk-and-discipline", "Risk and Discipline", "Riesgo y disciplina", "Build habits for consistent decision making.", "Construye habitos para tomar decisiones consistentes.", 2, now),
-            SeedCourse("platform-walkthrough", "Platform Walkthrough", "Recorrido por la plataforma", "Understand the key tools available in the platform.", "Conoce las herramientas clave disponibles en la plataforma.", 3, now)
+            SeedCourse("trading-foundations", "Trading Foundations", "Fundamentos de trading", "Learn the core market concepts step by step.", "Aprende los conceptos basicos del mercado paso a paso.", "beginner", 1, now),
+            SeedCourse("risk-and-discipline", "Risk and Discipline", "Riesgo y disciplina", "Build habits for consistent decision making.", "Construye habitos para tomar decisiones consistentes.", "intermediate", 2, now),
+            SeedCourse("platform-walkthrough", "Platform Walkthrough", "Recorrido por la plataforma", "Understand the key tools available in the platform.", "Conoce las herramientas clave disponibles en la plataforma.", "beginner", 3, now)
         };
         db.Set<AcademyCourseRecord>().AddRange(courses);
 
@@ -138,8 +138,8 @@ internal sealed class AcademySeedHostedService(IServiceProvider services, IHostE
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private static AcademyCourseRecord SeedCourse(string slug, string en, string es, string den, string des, int order, DateTime now)
-        => new() { Id = Guid.NewGuid(), Slug = slug, TitleEn = en, TitleEs = es, DescriptionEn = den, DescriptionEs = des, SortOrder = order, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
+    private static AcademyCourseRecord SeedCourse(string slug, string en, string es, string den, string des, string level, int order, DateTime now)
+        => new() { Id = Guid.NewGuid(), Slug = slug, TitleEn = en, TitleEs = es, DescriptionEn = den, DescriptionEs = des, Level = level, SortOrder = order, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
 
     private static IEnumerable<AcademyLessonRecord> SeedLessons(Guid courseId, DateTime now, IEnumerable<(string en, string es, string den, string des)> items)
     {
@@ -155,7 +155,7 @@ internal sealed class AcademySeedHostedService(IServiceProvider services, IHostE
                 DescriptionEn = item.den,
                 DescriptionEs = item.des,
                 SortOrder = order++,
-                DurationSeconds = 0,
+                DurationSeconds = 480 + order * 120,
                 IsPublished = true,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now

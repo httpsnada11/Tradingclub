@@ -10,10 +10,13 @@ import {
   AcademyHome,
   AcademyLessonDetail,
   AcademyMission,
+  AcademyMyCourses,
   AcademyQuizDetail,
   AcademyView,
   CertificateDetail,
   ContentLanguage,
+  CourseFilterLevel,
+  CourseFilters,
   ProgressRequest,
   QuizSubmitRequest,
   QuizSubmitResponse,
@@ -23,6 +26,7 @@ import {
 
 const PROGRESS_INTERVAL_MS = 10000;
 const VIDEO_URL_REFRESH_MARGIN_MS = 30000;
+const SEARCH_DEBOUNCE_MS = 250;
 
 export type VideoStateStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 
@@ -48,6 +52,7 @@ export class AcademyFacade {
 
   private readonly _home = signal<SectionState<AcademyHome>>({ status: 'loading', data: null });
   private readonly _courses = signal<SectionState<AcademyCourseSummary[]>>({ status: 'loading', data: null });
+  private readonly _myCourses = signal<SectionState<AcademyMyCourses>>({ status: 'loading', data: null });
   private readonly _missions = signal<SectionState<AcademyMission[]>>({ status: 'loading', data: null });
   private readonly _certificates = signal<SectionState<AcademyCertificate[]>>({ status: 'loading', data: null });
   private readonly _course = signal<SectionState<AcademyCourseDetail>>({ status: 'loading', data: null });
@@ -57,6 +62,7 @@ export class AcademyFacade {
 
   readonly homeState = this._home.asReadonly();
   readonly coursesState = this._courses.asReadonly();
+  readonly myCoursesState = this._myCourses.asReadonly();
   readonly missionsState = this._missions.asReadonly();
   readonly certificatesState = this._certificates.asReadonly();
   readonly courseState = this._course.asReadonly();
@@ -89,6 +95,36 @@ export class AcademyFacade {
   readonly progressError = this._progressError.asReadonly();
   readonly progressSavedAt = this._progressSavedAt.asReadonly();
 
+  private readonly _filters = signal<CourseFilters>({ q: '', level: 'all', language: 'all' });
+  private readonly _appliedSearch = signal('');
+  readonly filters = this._filters.asReadonly();
+  readonly appliedSearch = this._appliedSearch.asReadonly();
+
+  readonly filteredCourses = computed(() => {
+    const q = this._appliedSearch().trim().toLowerCase();
+    const level = this._filters().level;
+    const language = this._filters().language;
+    return (this._courses().data ?? []).filter((course) => {
+      if (level !== 'all' && course.level !== level) return false;
+      if (language !== 'all' && !course.availableLanguages.includes(language)) return false;
+      if (q) {
+        const haystack = `${course.title} ${course.description}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  readonly inProgressCourses = computed(() =>
+    (this._myCourses().data?.courses ?? []).filter((course) => !course.isCompleted && course.nextLesson !== null),
+  );
+
+  readonly continueTarget = computed(() => {
+    const data = this._myCourses().data;
+    if (!data) return null;
+    return data.continue ?? data.courses.find((course) => course.nextLesson !== null) ?? null;
+  });
+
   readonly startedCourses = computed(() =>
     (this._courses().data ?? []).filter((course) => course.completedLessons > 0 || course.isCompleted),
   );
@@ -110,6 +146,7 @@ export class AcademyFacade {
   private readonly progressTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly pendingProgress = new Map<string, ProgressRequest>();
   private readonly lastPosition = new Map<string, number>();
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -117,6 +154,7 @@ export class AcademyFacade {
         clearTimeout(timer);
       }
       this.progressTimers.clear();
+      if (this.searchTimer !== null) clearTimeout(this.searchTimer);
     });
   }
 
@@ -160,8 +198,43 @@ export class AcademyFacade {
     this.loadSection(this._home, () => this.api.getHome(this.language()));
   }
 
-  loadCourses(): void {
-    this.loadSection(this._courses, () => this.api.getCourses(this.language()));
+  loadCourses(applyFilters = this._view().kind === 'courses'): void {
+    const filters = applyFilters ? this._filters() : undefined;
+    this.loadSection(this._courses, () => this.api.getCourses(this.language(), filters));
+  }
+
+  loadMyCourses(): void {
+    this.loadSection(this._myCourses, () => this.api.getMyCourses(this.language()));
+  }
+
+  setSearch(query: string): void {
+    this._filters.update((filters) => ({ ...filters, q: query }));
+    if (this.searchTimer !== null) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      this._appliedSearch.set(query);
+      if (this._view().kind === 'courses') this.loadCourses(true);
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
+  setLevel(level: CourseFilterLevel): void {
+    this._filters.update((filters) => ({ ...filters, level }));
+    if (this._view().kind === 'courses') this.loadCourses(true);
+  }
+
+  setLanguageFilter(language: CourseFilters['language']): void {
+    this._filters.update((filters) => ({ ...filters, language }));
+    if (this._view().kind === 'courses') this.loadCourses(true);
+  }
+
+  clearFilters(): void {
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    this._filters.set({ q: '', level: 'all', language: 'all' });
+    this._appliedSearch.set('');
+    if (this._view().kind === 'courses') this.loadCourses(true);
   }
 
   loadMissions(): void {
@@ -350,8 +423,10 @@ export class AcademyFacade {
         this.loadCourses();
         break;
       case 'courses':
+        this.loadCourses(true);
+        break;
       case 'my-courses':
-        this.loadCourses();
+        this.loadMyCourses();
         break;
       case 'course':
         this.loadCourse(view.slug);
@@ -421,7 +496,8 @@ export class AcademyFacade {
             this.loadHome();
             this.loadMissions();
             this.loadCertificates();
-            this.loadCourses();
+            this.loadCourses(this._view().kind === 'courses');
+            this.loadMyCourses();
           }
         },
         error: () => this._progressError.set('Unable to save progress.'),

@@ -11,6 +11,45 @@ public sealed record AcademyServiceResult<T>(bool Ok, int StatusCode, T? Value, 
     public static AcademyServiceResult<T> Fail(int status, string error) => new(false, status, default, error);
 }
 
+public sealed record AcademyNextLessonDto(Guid Id, string Title, int Order);
+
+public record AcademyCourseCardDto(
+    Guid Id,
+    string Slug,
+    string Title,
+    string Description,
+    string? CoverObjectKey,
+    string Level,
+    int LessonCount,
+    int TotalDurationMinutes,
+    IReadOnlyList<string> AvailableLanguages,
+    int ProgressPercent,
+    int CompletedLessons,
+    bool IsCompleted,
+    AcademyNextLessonDto? NextLesson,
+    DateTime? LastActivityAt);
+
+public sealed record AcademyCourseDetailDto(
+    Guid Id,
+    string Slug,
+    string Title,
+    string Description,
+    string? CoverObjectKey,
+    string Level,
+    int LessonCount,
+    int TotalDurationMinutes,
+    IReadOnlyList<string> AvailableLanguages,
+    int ProgressPercent,
+    int CompletedLessons,
+    bool IsCompleted,
+    AcademyNextLessonDto? NextLesson,
+    DateTime? LastActivityAt,
+    IReadOnlyList<object> Lessons,
+    IReadOnlyList<object> Quizzes)
+    : AcademyCourseCardDto(Id, Slug, Title, Description, CoverObjectKey, Level, LessonCount, TotalDurationMinutes, AvailableLanguages, ProgressPercent, CompletedLessons, IsCompleted, NextLesson, LastActivityAt);
+
+public sealed record AcademyMyCoursesDto(AcademyCourseCardDto? Continue, IReadOnlyList<AcademyCourseCardDto> Courses);
+
 public sealed class AcademyService
 {
     private const int MaxPositionSeconds = 86400;
@@ -27,28 +66,53 @@ public sealed class AcademyService
         _clock = clock;
     }
 
-    public async Task<IReadOnlyList<object>> GetCoursesAsync(string userId, string lang, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AcademyCourseCardDto>> GetCoursesAsync(string userId, string lang, string? q = null, string? level = null, string? language = null, CancellationToken cancellationToken = default)
     {
         var courses = await _store.GetPublishedCoursesAsync(cancellationToken);
-        var result = new List<object>(courses.Count);
+        var query = q?.Trim();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            courses = courses.Where(c =>
+                Contains(c.TitleEn, query!) || Contains(c.TitleEs, query!) ||
+                Contains(c.DescriptionEn, query!) || Contains(c.DescriptionEs, query!)).ToList();
+        }
+        var normalizedLevel = NormalizeLevel(level);
+        if (level is not null)
+        {
+            if (normalizedLevel is null) return Array.Empty<AcademyCourseCardDto>();
+            courses = courses.Where(c => string.Equals(c.Level, normalizedLevel, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        var normalizedLanguage = NormalizeLanguage(language);
+        var result = new List<AcademyCourseCardDto>(courses.Count);
         foreach (var course in courses)
         {
-            var lessons = await _store.GetPublishedLessonsByCourseAsync(course.Id, cancellationToken);
-            var progress = await _store.GetProgressForUserAsync(userId, lessons.Select(l => l.Id), cancellationToken);
-            var completed = progress.Count(p => p.IsCompleted && lessons.Any(l => l.Id == p.LessonId));
-            result.Add(new
-            {
-                id = course.Id,
-                slug = course.Slug,
-                title = Pick(lang, course.TitleEn, course.TitleEs),
-                description = Pick(lang, course.DescriptionEn, course.DescriptionEs),
-                coverObjectKey = course.CoverObjectKey,
-                lessonCount = lessons.Count,
-                completedLessons = completed,
-                isCompleted = lessons.Count > 0 && completed == lessons.Count
-            });
+            var card = await BuildCourseCardAsync(course, userId, lang, cancellationToken);
+            if (normalizedLanguage is not null && !card.AvailableLanguages.Contains(normalizedLanguage, StringComparer.OrdinalIgnoreCase)) continue;
+            result.Add(card);
         }
         return result;
+    }
+
+    public async Task<AcademyMyCoursesDto> GetMyCoursesAsync(string userId, string lang, CancellationToken cancellationToken)
+    {
+        var courses = await _store.GetPublishedCoursesAsync(cancellationToken);
+        var allLessons = new List<AcademyLesson>();
+        foreach (var course in courses) allLessons.AddRange(await _store.GetPublishedLessonsByCourseAsync(course.Id, cancellationToken));
+        var allProgress = await _store.GetProgressForUserAsync(userId, allLessons.Select(l => l.Id), cancellationToken);
+        var progressByLesson = allProgress.ToDictionary(p => p.LessonId);
+
+        var started = new List<(AcademyCourseCardDto Card, int SortOrder)>();
+        foreach (var course in courses)
+        {
+            var lessons = allLessons.Where(l => l.CourseId == course.Id).ToList();
+            var progress = lessons.Where(l => progressByLesson.ContainsKey(l.Id)).Select(l => progressByLesson[l.Id]).ToList();
+            if (progress.Count == 0) continue;
+            started.Add((BuildCourseCard(course, lessons, progress, lang), course.SortOrder));
+        }
+
+        var ordered = started.OrderByDescending(x => x.Card.LastActivityAt).ThenBy(x => x.SortOrder).Select(x => x.Card).ToList();
+        var continueTarget = ordered.FirstOrDefault(c => c.NextLesson is not null);
+        return new AcademyMyCoursesDto(continueTarget, ordered);
     }
 
     public async Task<AcademyServiceResult<object>> GetCourseAsync(string userId, string slug, string lang, CancellationToken cancellationToken)
@@ -57,8 +121,8 @@ public sealed class AcademyService
         if (course is null || !course.IsPublished) return AcademyServiceResult<object>.Fail(404, "Course not found.");
         var lessons = await _store.GetPublishedLessonsByCourseAsync(course.Id, cancellationToken);
         var progress = await _store.GetProgressForUserAsync(userId, lessons.Select(l => l.Id), cancellationToken);
+        var card = BuildCourseCard(course, lessons, progress, lang);
         var map = progress.ToDictionary(p => p.LessonId);
-        var completed = lessons.Count(l => map.TryGetValue(l.Id, out var p) && p.IsCompleted);
         var lessonDtos = lessons.Select(l =>
         {
             map.TryGetValue(l.Id, out var p);
@@ -77,19 +141,72 @@ public sealed class AcademyService
         }).ToList();
 
         var quizzes = await _store.GetQuizzesByCourseAsync(course.Id, cancellationToken);
-        return AcademyServiceResult<object>.Success(new
-        {
-            id = course.Id,
-            slug = course.Slug,
-            title = Pick(lang, course.TitleEn, course.TitleEs),
-            description = Pick(lang, course.DescriptionEn, course.DescriptionEs),
-            coverObjectKey = course.CoverObjectKey,
-            lessonCount = lessons.Count,
-            completedLessons = completed,
-            isCompleted = lessons.Count > 0 && completed == lessons.Count,
-            lessons = lessonDtos,
-            quizzes = quizzes.Where(q => q.IsPublished).Select(q => new { id = q.Id, title = Pick(lang, q.TitleEn, q.TitleEs), passPercent = q.PassPercent })
-        });
+        return AcademyServiceResult<object>.Success(new AcademyCourseDetailDto(
+            card.Id, card.Slug, card.Title, card.Description, card.CoverObjectKey, card.Level,
+            card.LessonCount, card.TotalDurationMinutes, card.AvailableLanguages, card.ProgressPercent,
+            card.CompletedLessons, card.IsCompleted, card.NextLesson, card.LastActivityAt,
+            lessonDtos,
+            quizzes.Where(q => q.IsPublished).Select(q => (object)new { id = q.Id, title = Pick(lang, q.TitleEn, q.TitleEs), passPercent = q.PassPercent }).ToList()));
+    }
+
+    private async Task<AcademyCourseCardDto> BuildCourseCardAsync(AcademyCourse course, string userId, string lang, CancellationToken cancellationToken)
+    {
+        var lessons = await _store.GetPublishedLessonsByCourseAsync(course.Id, cancellationToken);
+        var progress = await _store.GetProgressForUserAsync(userId, lessons.Select(l => l.Id), cancellationToken);
+        return BuildCourseCard(course, lessons, progress, lang);
+    }
+
+    private static AcademyCourseCardDto BuildCourseCard(AcademyCourse course, IReadOnlyList<AcademyLesson> lessons, IReadOnlyList<AcademyLessonProgress> progress, string lang)
+    {
+        var ordered = lessons.OrderBy(l => l.SortOrder).ThenBy(l => l.TitleEn).ToList();
+        var map = progress.ToDictionary(p => p.LessonId);
+        var completed = ordered.Count(l => map.TryGetValue(l.Id, out var p) && p.IsCompleted);
+        var lessonCount = ordered.Count;
+        var isCompleted = lessonCount > 0 && completed == lessonCount;
+        var progressPercent = lessonCount == 0 ? 0 : (int)Math.Round(completed * 100.0 / lessonCount, MidpointRounding.AwayFromZero);
+        var totalSeconds = ordered.Sum(l => Math.Max(0, l.DurationSeconds));
+        var totalDurationMinutes = (int)Math.Ceiling(totalSeconds / 60.0);
+
+        var languages = new List<string>();
+        if (!string.IsNullOrWhiteSpace(course.TitleEn) || ordered.Any(l => !string.IsNullOrWhiteSpace(l.TitleEn))) languages.Add("en");
+        if (!string.IsNullOrWhiteSpace(course.TitleEs) || ordered.Any(l => !string.IsNullOrWhiteSpace(l.TitleEs))) languages.Add("es");
+
+        var next = ordered.FirstOrDefault(l => !map.TryGetValue(l.Id, out var p) || !p.IsCompleted);
+        var nextLesson = next is null ? null : new AcademyNextLessonDto(next.Id, Pick(lang, next.TitleEn, next.TitleEs), next.SortOrder);
+        var lastActivityAt = progress.Count > 0 ? progress.Max(p => (DateTime?)p.LastWatchedAtUtc) : null;
+
+        return new AcademyCourseCardDto(
+            course.Id,
+            course.Slug,
+            Pick(lang, course.TitleEn, course.TitleEs),
+            Pick(lang, course.DescriptionEn, course.DescriptionEs),
+            course.CoverObjectKey,
+            course.Level,
+            lessonCount,
+            totalDurationMinutes,
+            languages,
+            progressPercent,
+            completed,
+            isCompleted,
+            nextLesson,
+            lastActivityAt);
+    }
+
+    private static bool Contains(string? value, string query)
+        => !string.IsNullOrWhiteSpace(value) && value.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    internal static string? NormalizeLevel(string? level)
+    {
+        if (level is null) return null;
+        var normalized = level.Trim().ToLowerInvariant();
+        return normalized is "beginner" or "intermediate" or "advanced" ? normalized : null;
+    }
+
+    internal static string? NormalizeLanguage(string? language)
+    {
+        if (language is null) return null;
+        var normalized = language.Trim().ToLowerInvariant();
+        return normalized is "en" or "es" ? normalized : null;
     }
 
     public async Task<AcademyServiceResult<object>> GetLessonAsync(string userId, Guid lessonId, string lang, CancellationToken cancellationToken)

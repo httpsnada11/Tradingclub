@@ -24,6 +24,8 @@ public static class AcademyAdminEndpoints
         group.MapPost("/courses", async ([FromBody] UpsertCourseRequest body, IAcademyStore store, TimeProvider clock, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(body.Slug) || string.IsNullOrWhiteSpace(body.TitleEn)) return Results.BadRequest(new { error = "Slug and TitleEn are required." });
+            var level = NormalizeLevel(body.Level);
+            if (body.Level is not null && level is null) return Results.BadRequest(new { error = "Level must be beginner, intermediate or advanced." });
             var now = clock.GetUtcNow().UtcDateTime;
             var course = new AcademyCourse
             {
@@ -34,6 +36,7 @@ public static class AcademyAdminEndpoints
                 DescriptionEn = body.DescriptionEn?.Trim() ?? "",
                 DescriptionEs = (body.DescriptionEs ?? body.DescriptionEn ?? "").Trim(),
                 CoverObjectKey = NullIfEmpty(body.CoverObjectKey),
+                Level = level ?? "beginner",
                 SortOrder = body.SortOrder ?? 0,
                 IsPublished = body.IsPublished ?? false,
                 CreatedAtUtc = now,
@@ -54,6 +57,12 @@ public static class AcademyAdminEndpoints
             existing.DescriptionEn = body.DescriptionEn?.Trim() ?? existing.DescriptionEn;
             existing.DescriptionEs = body.DescriptionEs?.Trim() ?? existing.DescriptionEs;
             if (body.CoverObjectKey is not null) existing.CoverObjectKey = NullIfEmpty(body.CoverObjectKey);
+            if (body.Level is not null)
+            {
+                var level = NormalizeLevel(body.Level);
+                if (level is null) return Results.BadRequest(new { error = "Level must be beginner, intermediate or advanced." });
+                existing.Level = level;
+            }
             if (body.SortOrder.HasValue) existing.SortOrder = body.SortOrder.Value;
             if (body.IsPublished.HasValue) existing.IsPublished = body.IsPublished.Value;
             existing.UpdatedAtUtc = now;
@@ -213,9 +222,16 @@ public static class AcademyAdminEndpoints
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    internal static string? NormalizeLevel(string? level)
+    {
+        if (level is null) return null;
+        var normalized = level.Trim().ToLowerInvariant();
+        return normalized is "beginner" or "intermediate" or "advanced" ? normalized : null;
+    }
 }
 
-public sealed record UpsertCourseRequest(string? Slug, string? TitleEn, string? TitleEs, string? DescriptionEn, string? DescriptionEs, string? CoverObjectKey, int? SortOrder, bool? IsPublished);
+public sealed record UpsertCourseRequest(string? Slug, string? TitleEn, string? TitleEs, string? DescriptionEn, string? DescriptionEs, string? CoverObjectKey, int? SortOrder, bool? IsPublished, string? Level = null);
 public sealed record UpsertLessonRequest(string? TitleEn, string? TitleEs, string? DescriptionEn, string? DescriptionEs, string? VideoObjectKey, int? DurationSeconds, int? SortOrder, bool? IsPublished);
 public sealed record VideoUploadRequest(string? ContentType, long? SizeBytes);
 public sealed record VideoAttachRequest(string? ObjectKey, int? DurationSeconds);

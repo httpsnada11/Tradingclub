@@ -9,6 +9,7 @@ public sealed class AcademyCourse
     public string DescriptionEn { get; set; } = string.Empty;
     public string DescriptionEs { get; set; } = string.Empty;
     public string? CoverObjectKey { get; set; }
+    public string Level { get; set; } = "beginner";
     public int SortOrder { get; set; }
     public bool IsPublished { get; set; }
     public DateTime CreatedAtUtc { get; set; }

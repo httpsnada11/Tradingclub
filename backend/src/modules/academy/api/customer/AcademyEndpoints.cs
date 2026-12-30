@@ -13,11 +13,16 @@ public static class AcademyEndpoints
             .WithTags("Academy (customer)")
             .RequireAuthorization(AuthorizationPolicies.CustomerOnly);
 
-        group.MapGet("/courses", async (HttpContext http, [FromQuery] string? lang, AcademyService service, CancellationToken ct) =>
+        group.MapGet("/courses", async (HttpContext http, [FromQuery] string? lang, [FromQuery] string? q, [FromQuery] string? level, [FromQuery] string? language, AcademyService service, CancellationToken ct) =>
         {
             var userId = GetUserId(http);
-            return Results.Ok(await service.GetCoursesAsync(userId, NormalizeLang(lang), ct));
+            return Results.Ok(await service.GetCoursesAsync(userId, NormalizeLang(lang), q, level, language, ct));
         }).WithName("GetAcademyCourses");
+
+        group.MapGet("/my-courses", async (HttpContext http, [FromQuery] string? lang, AcademyService service, CancellationToken ct) =>
+        {
+            return Results.Ok(await service.GetMyCoursesAsync(GetUserId(http), NormalizeLang(lang), ct));
+        }).WithName("GetAcademyMyCourses");
 
         group.MapGet("/courses/{slug}", async (HttpContext http, string slug, [FromQuery] string? lang, AcademyService service, CancellationToken ct) =>
         {
