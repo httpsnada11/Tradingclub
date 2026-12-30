@@ -19,6 +19,14 @@ export class ApiClient {
     return this.http.get<T>(this.buildUrl(path), { params: toHttpParams(params) });
   }
 
+  put<T>(path: string, body: unknown, params?: QueryParams): Observable<T> {
+    return this.http.put<T>(this.buildUrl(path), body, { params: toHttpParams(params) });
+  }
+
+  post<T>(path: string, body: unknown, params?: QueryParams): Observable<T> {
+    return this.http.post<T>(this.buildUrl(path), body, { params: toHttpParams(params) });
+  }
+
   private buildUrl(path: string): string {
     const suffix = path.startsWith('/') ? path : `/${path}`;
     return `${this.baseUrl}${suffix}`;
