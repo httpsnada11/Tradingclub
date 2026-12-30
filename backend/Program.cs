@@ -1,4 +1,5 @@
 using MyBackend.Modules;
+using MyBackend.Modules.Academy;
 using MyBackend.Modules.AiAgent;
 using MyBackend.Modules.Broker;
 using MyBackend.Modules.Calendar;
@@ -41,6 +42,14 @@ builder.Services.AddScoped<AppDbContext>(services =>
 builder.Services.AddOpenApi();
 builder.Services.AddPlatformShared(builder.Configuration);
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    if (allowedOrigins.Length > 0)
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()
+            .WithExposedHeaders("Content-Range", "Accept-Ranges", "Content-Length");
+}));
+
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddDashboardModule();
 builder.Services.AddBrokerModule();
@@ -50,6 +59,7 @@ builder.Services.AddFirstStepsModule();
 builder.Services.AddZoomModule(builder.Configuration);
 builder.Services.AddNewsModule(builder.Configuration);
 builder.Services.AddStrategiesScannersModule();
+builder.Services.AddAcademyModule(builder.Configuration);
 
 builder.Services.AddSingleton(new ModuleRegistry(
     new[]
@@ -60,6 +70,7 @@ builder.Services.AddSingleton(new ModuleRegistry(
         AiAgentModule.Manifest,
         EventsModule.Manifest,
         NewsModule.Manifest,
+        AcademyModule.Manifest,
         StrategiesScannersModule.Manifest,
     }
         .Concat(ScaffoldModuleCatalog.Manifests)));
@@ -108,6 +119,7 @@ else
 }
 
 app.UseRouting();
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<AuthMiddleware>();
@@ -126,6 +138,7 @@ app.MapEventsModule();
 app.MapFirstStepsModule();
 app.MapNewsModule();
 app.MapStrategiesScannersModule();
+app.MapAcademyModule();
 app.MapAuthEndpoints();
 
 var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.AdminOnly);

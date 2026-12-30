@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyBackend.Models;
+using MyBackend.Modules.Academy.Infrastructure;
 using MyBackend.Modules.AiAgent.Domain;
 using MyBackend.Modules.AiAgent.Infrastructure;
 using MyBackend.Modules.Broker.Domain;
@@ -41,5 +42,6 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyJournalStorage();
         modelBuilder.ApplyStrategiesScannersStorage();
         modelBuilder.ApplyFirstStepsStorage();
+        modelBuilder.ApplyAcademyStorage();
     }
 }

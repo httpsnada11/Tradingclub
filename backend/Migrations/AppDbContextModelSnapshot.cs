@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229103644_AddStrategiesScannersAndFirstSteps";
+    public override string LastMigrationId => "20261230084525_AddAcademyCourseLevel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,6 +94,450 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("users");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyCertificateRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CourseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("course_id");
+
+                b.Property<DateTime>("IssuedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("issued_at_utc");
+
+                b.Property<string>("PublicCode")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("public_code");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CourseId");
+
+                b.HasIndex("PublicCode")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "CourseId")
+                    .IsUnique();
+
+                b.ToTable("academy_certificates");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyCourseRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CoverObjectKey")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("cover_object_key");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("DescriptionEn")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("description_en");
+
+                b.Property<string>("DescriptionEs")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("description_es");
+
+                b.Property<bool>("IsPublished")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_published");
+
+                b.Property<string>("Level")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("level");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("slug");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("TitleEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_en");
+
+                b.Property<string>("TitleEs")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_es");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.ToTable("academy_courses");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyLessonProgressRecord", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.Property<Guid>("LessonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lesson_id");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at_utc");
+
+                b.Property<bool>("IsCompleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_completed");
+
+                b.Property<DateTime>("LastWatchedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_watched_at_utc");
+
+                b.Property<int>("PositionSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("position_seconds");
+
+                b.Property<int>("WatchedSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("watched_seconds");
+
+                b.HasKey("UserId", "LessonId");
+
+                b.HasIndex("LessonId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("academy_lesson_progress");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyLessonRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CourseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("course_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("DescriptionEn")
+                    .IsRequired()
+                    .HasMaxLength(8000)
+                    .HasColumnType("character varying(8000)")
+                    .HasColumnName("description_en");
+
+                b.Property<string>("DescriptionEs")
+                    .IsRequired()
+                    .HasMaxLength(8000)
+                    .HasColumnType("character varying(8000)")
+                    .HasColumnName("description_es");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_seconds");
+
+                b.Property<bool>("IsPublished")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_published");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("TitleEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_en");
+
+                b.Property<string>("TitleEs")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_es");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.Property<string>("VideoObjectKey")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("video_object_key");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CourseId", "SortOrder");
+
+                b.ToTable("academy_lessons");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyMissionClaimRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("ClaimedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("claimed_at_utc");
+
+                b.Property<string>("MissionCode")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("mission_code");
+
+                b.Property<string>("PeriodKey")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("period_key");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "MissionCode", "PeriodKey")
+                    .IsUnique();
+
+                b.ToTable("academy_mission_claims");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyPointsLedgerRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at_utc");
+
+                b.Property<int>("Points")
+                    .HasColumnType("integer")
+                    .HasColumnName("points");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("SourceKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("source_key");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "OccurredAtUtc");
+
+                b.HasIndex("UserId", "SourceKey")
+                    .IsUnique();
+
+                b.ToTable("academy_points_ledger");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyQuestionRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("CorrectOptionIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("correct_option_index");
+
+                b.Property<string>("ExplanationEn")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("explanation_en");
+
+                b.Property<string>("ExplanationEs")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("explanation_es");
+
+                b.Property<string>("OptionsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("options_json");
+
+                b.Property<Guid>("QuizId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("quiz_id");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("TextEn")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("text_en");
+
+                b.Property<string>("TextEs")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("text_es");
+
+                b.HasKey("Id");
+
+                b.HasIndex("QuizId", "SortOrder");
+
+                b.ToTable("academy_questions");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyQuizAttemptRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AttemptNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_number");
+
+                b.Property<bool>("Passed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("passed");
+
+                b.Property<Guid>("QuizId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("quiz_id");
+
+                b.Property<int>("ScorePercent")
+                    .HasColumnType("integer")
+                    .HasColumnName("score_percent");
+
+                b.Property<DateTime>("SubmittedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at_utc");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "QuizId", "AttemptNumber");
+
+                b.ToTable("academy_quiz_attempts");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyQuizRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("CourseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("course_id");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<bool>("IsPublished")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_published");
+
+                b.Property<Guid?>("LessonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lesson_id");
+
+                b.Property<int>("PassPercent")
+                    .HasColumnType("integer")
+                    .HasColumnName("pass_percent");
+
+                b.Property<string>("TitleEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_en");
+
+                b.Property<string>("TitleEs")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title_es");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at_utc");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CourseId");
+
+                b.HasIndex("LessonId");
+
+                b.ToTable("academy_quizzes");
             });
 
         modelBuilder.Entity("MyBackend.Modules.AiAgent.Domain.AiTaskRecord", b =>
@@ -2465,6 +2909,55 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("user_scanner_subscriptions");
             });
 
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyCertificateRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Academy.Infrastructure.AcademyCourseRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CourseId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyLessonProgressRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Academy.Infrastructure.AcademyLessonRecord", null)
+                    .WithMany()
+                    .HasForeignKey("LessonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyLessonRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Academy.Infrastructure.AcademyCourseRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CourseId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Academy.Infrastructure.AcademyQuestionRecord", b =>
+            {
+                b.HasOne("MyBackend.Modules.Academy.Infrastructure.AcademyQuizRecord", null)
+                    .WithMany()
+                    .HasForeignKey("QuizId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
+            {
+                b.Navigation("Commands");
+
+                b.Navigation("Deals");
+
+                b.Navigation("OpenPositions");
+
+                b.Navigation("PendingOrders");
+
+                b.Navigation("SymbolQuotes");
+            });
+
         modelBuilder.Entity("MyBackend.Modules.Broker.Domain.OpenPosition", b =>
             {
                 b.HasOne("MyBackend.Modules.Broker.Domain.Mt5Account", null)
@@ -2512,11 +3005,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
             {
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("CreatedByUserId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
+                b.Navigation("Registrations");
+
+                b.Navigation("Sessions");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRegistrationRecord", b =>
@@ -2546,13 +3037,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
             {
-                b.HasOne("MyBackend.Modules.Events.Infrastructure.EventRecord", "Event")
-                    .WithMany("Sessions")
-                    .HasForeignKey("EventId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Event");
+                b.Navigation("ZoomMeeting");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionZoomMeetingRecord", b =>
@@ -2578,12 +3063,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
             {
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("FK_connected_accounts_users_user_id");
+                b.Navigation("Trades");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalAttachmentRecord", b =>
@@ -2607,12 +3087,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
             {
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("FK_journal_entries_users_user_id");
+                b.Navigation("Attachments");
+
+                b.Navigation("EntryTags");
+
+                b.Navigation("Notes");
+
+                b.Navigation("TradeLinks");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryTagRecord", b =>
@@ -2678,12 +3159,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
             {
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("FK_journal_tags_users_user_id");
+                b.Navigation("EntryTags");
             });
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeFillRecord", b =>
@@ -2700,20 +3176,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
             {
-                b.HasOne("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", "ConnectedAccount")
-                    .WithMany("Trades")
-                    .HasForeignKey("ConnectedAccountId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .HasConstraintName("FK_trades_connected_accounts_connected_account_id");
+                b.Navigation("EntryLinks");
 
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("FK_trades_users_user_id");
-
-                b.Navigation("ConnectedAccount");
+                b.Navigation("Fills");
             });
 
         modelBuilder.Entity("MyBackend.Modules.News.Domain.NewsItem", b =>
@@ -2736,6 +3201,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("NewsItem");
+            });
+
+        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentRecord", b =>
+            {
+                b.Navigation("ScannerHits");
+
+                b.Navigation("StrategyInstruments");
+
+                b.Navigation("SymbolMappings");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentSymbolMappingRecord", b =>
@@ -2791,26 +3265,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", b =>
             {
-                b.HasOne("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", "Strategy")
-                    .WithMany("Scanners")
-                    .HasForeignKey("StrategyId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("FK_scanners_strategies_strategy_id");
+                b.Navigation("Hits");
 
-                b.Navigation("Strategy");
+                b.Navigation("Runs");
+
+                b.Navigation("Subscriptions");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRunRecord", b =>
             {
-                b.HasOne("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", "Scanner")
-                    .WithMany("Runs")
-                    .HasForeignKey("ScannerId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("FK_scanner_runs_scanners_scanner_id");
-
-                b.Navigation("Scanner");
+                b.Navigation("Hits");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyInstrumentRecord", b =>
@@ -2836,11 +3300,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", b =>
             {
-                b.HasOne("MyBackend.Models.User", null)
-                    .WithMany()
-                    .HasForeignKey("CreatedByUserId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("FK_strategies_users_created_by_user_id");
+                b.Navigation("Scanners");
+
+                b.Navigation("StrategyInstruments");
             });
 
         modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.UserScannerSubscriptionRecord", b =>
@@ -2862,88 +3324,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Scanner");
             });
 
-        modelBuilder.Entity("MyBackend.Modules.Broker.Domain.Mt5Account", b =>
-            {
-                b.Navigation("Commands");
-
-                b.Navigation("Deals");
-
-                b.Navigation("OpenPositions");
-
-                b.Navigation("PendingOrders");
-
-                b.Navigation("SymbolQuotes");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventRecord", b =>
-            {
-                b.Navigation("Registrations");
-
-                b.Navigation("Sessions");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Events.Infrastructure.EventSessionRecord", b =>
-            {
-                b.Navigation("ZoomMeeting");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.ConnectedAccountRecord", b =>
-            {
-                b.Navigation("Trades");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalEntryRecord", b =>
-            {
-                b.Navigation("Attachments");
-
-                b.Navigation("EntryTags");
-
-                b.Navigation("Notes");
-
-                b.Navigation("TradeLinks");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.JournalTagRecord", b =>
-            {
-                b.Navigation("EntryTags");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.Journal.Infrastructure.TradeRecord", b =>
-            {
-                b.Navigation("EntryLinks");
-
-                b.Navigation("Fills");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentRecord", b =>
-            {
-                b.Navigation("ScannerHits");
-
-                b.Navigation("StrategyInstruments");
-
-                b.Navigation("SymbolMappings");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRecord", b =>
-            {
-                b.Navigation("Hits");
-
-                b.Navigation("Runs");
-
-                b.Navigation("Subscriptions");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.ScannerRunRecord", b =>
-            {
-                b.Navigation("Hits");
-            });
-
-        modelBuilder.Entity("MyBackend.Modules.StrategiesScanners.Infrastructure.StrategyRecord", b =>
-            {
-                b.Navigation("Scanners");
-
-                b.Navigation("StrategyInstruments");
-            });
 #pragma warning restore 612, 618
     }
 }

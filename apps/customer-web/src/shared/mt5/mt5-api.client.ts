@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { ApiClient } from '../http/api-client';
 
 export type Mt5Status = 'Running' | 'Stale' | 'Offline';
@@ -318,6 +318,6 @@ export class Mt5ApiClient {
   }
 
   downloadBridge(): Observable<Blob> {
-    return this.api.getBlob(`${this.base}/bridge/download`);
+    return this.api.getBlob(`${this.base}/bridge/download`).pipe(map((r) => r.body ?? new Blob()));
   }
 }

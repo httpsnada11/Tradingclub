@@ -34,3 +34,5 @@ secrets.json
 *.ex5
 .DS_Store
 Thumbs.db
+
+backend/.academy-media/

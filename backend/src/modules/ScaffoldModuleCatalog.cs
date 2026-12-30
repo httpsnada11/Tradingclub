@@ -22,10 +22,8 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("social-trading", "/social-trading", "module.social-trading.name", "module.social-trading.description", "share", ModuleLayout.AppShellImmersive, 14),
         new ModuleManifest("tradingview", "/tradingview", "module.tradingview.name", "module.tradingview.description", "chart", ModuleLayout.AppShellImmersive, 16),
         new ModuleManifest("market-analysis", "/market-analysis", "module.market-analysis.name", "module.market-analysis.description", "trending-up", ModuleLayout.AppShell, 17),
-        new ModuleManifest("academy", "/academy", "module.academy.name", "module.academy.description", "graduation-cap", ModuleLayout.AppShell, 18),
         new ModuleManifest("games", "/games", "module.games.name", "module.games.description", "gamepad", ModuleLayout.AppShellImmersive, 19),
         new ModuleManifest("trading-calculator", "/trading-calculator", "module.trading-calculator.name", "module.trading-calculator.description", "calculator", ModuleLayout.AppShell, 20),
         new ModuleManifest("optimus-prime", "/optimus-prime", "module.optimus-prime.name", "module.optimus-prime.description", "layers", ModuleLayout.AppShell, 21),
     };
 }
-

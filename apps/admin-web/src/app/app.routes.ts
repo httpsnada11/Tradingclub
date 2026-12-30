@@ -10,6 +10,7 @@ import { SettingsComponent } from './pages/settings.component';
 import { EventsComponent } from './pages/events.component';
 import { AuthComponent } from './pages/auth.component';
 import { authGuard } from './core/auth.guard';
+import { unsavedChangesGuard } from './academy/unsaved-changes.guard';
 
 export const routes: Routes = [
   { path: 'login', component: AuthComponent },
@@ -21,6 +22,9 @@ export const routes: Routes = [
   { path: 'copy-trading', component: CopyTradingComponent, canActivate: [authGuard] },
   { path: 'loyalty-ib', component: LoyaltyIbComponent, canActivate: [authGuard] },
   { path: 'events', component: EventsComponent, canActivate: [authGuard] },
+  { path: 'academy', loadComponent: () => import('./academy/academy-courses.component').then((m) => m.AcademyCoursesComponent), canActivate: [authGuard] },
+  { path: 'academy/courses/:id', loadComponent: () => import('./academy/academy-course-editor.component').then((m) => m.AcademyCourseEditorComponent), canActivate: [authGuard], canDeactivate: [unsavedChangesGuard] },
+  { path: 'academy/quizzes/:id', loadComponent: () => import('./academy/academy-quiz-editor.component').then((m) => m.AcademyQuizEditorComponent), canActivate: [authGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'settings', component: SettingsComponent, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];

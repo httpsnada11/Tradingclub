@@ -1,4 +1,5 @@
 using MyBackend.Modules;
+using MyBackend.Modules.Academy;
 using MyBackend.Modules.AiAgent;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
@@ -113,6 +114,7 @@ public class ModuleCatalogTests
             AiAgentModule.Manifest,
             EventsModule.Manifest,
             NewsModule.Manifest,
+            AcademyModule.Manifest,
             StrategiesScannersModule.Manifest,
         }
             .Concat(ScaffoldModuleCatalog.Manifests));
