@@ -68,6 +68,15 @@
   scrollbar-width: thin;
 }
 
+.academy__chips {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.academy__chips::-webkit-scrollbar {
+  display: none;
+}
+
 .academy__tab {
   flex: 0 0 auto;
   min-height: 44px;

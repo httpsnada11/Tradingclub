@@ -28,11 +28,6 @@ import { ContentLanguage } from '../types/academy.types';
     <main class="academy">
       <header class="academy__header">
         <div class="academy__header-actions">
-          @if (facade.canGoBack()) {
-            <button type="button" class="academy__btn" [attr.aria-label]="t('academy.nav.back')" (click)="facade.back()">
-              ← {{ t('academy.nav.back') }}
-            </button>
-          }
           <h1 class="academy__heading">{{ t('academy.title') }}</h1>
         </div>
         <div class="academy__lang" role="group" [attr.aria-label]="t('academy.lang.aria')">
