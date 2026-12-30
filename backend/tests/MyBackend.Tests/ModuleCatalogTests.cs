@@ -1,9 +1,11 @@
-﻿using MyBackend.Modules;
+using MyBackend.Modules;
 using MyBackend.Modules.AiAgent;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
+using MyBackend.Modules.FirstSteps;
 using MyBackend.Modules.News;
+using MyBackend.Modules.StrategiesScanners;
 using MyBackend.Shared.Modules;
 using Xunit;
 
@@ -103,6 +105,15 @@ public class ModuleCatalogTests
     }
 
     private static ModuleRegistry CreateRegistry() =>
-        new(new[] { DashboardModule.Manifest, CalendarModule.Manifest, AiAgentModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
+        new(new[]
+        {
+            DashboardModule.Manifest,
+            FirstStepsModule.Manifest,
+            CalendarModule.Manifest,
+            AiAgentModule.Manifest,
+            EventsModule.Manifest,
+            NewsModule.Manifest,
+            StrategiesScannersModule.Manifest,
+        }
             .Concat(ScaffoldModuleCatalog.Manifests));
 }

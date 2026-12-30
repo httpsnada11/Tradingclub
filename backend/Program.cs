@@ -5,7 +5,9 @@ using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
 using MyBackend.Modules.Events;
+using MyBackend.Modules.FirstSteps;
 using MyBackend.Modules.News;
+using MyBackend.Modules.StrategiesScanners;
 using MyBackend.Modules.Zoom;
 using MyBackend.Shared;
 using MyBackend.Shared.Modules;
@@ -44,11 +46,22 @@ builder.Services.AddDashboardModule();
 builder.Services.AddBrokerModule();
 builder.Services.AddAiAgentModule(builder.Configuration);
 builder.Services.AddEventsModule();
+builder.Services.AddFirstStepsModule();
 builder.Services.AddZoomModule(builder.Configuration);
 builder.Services.AddNewsModule(builder.Configuration);
+builder.Services.AddStrategiesScannersModule();
 
 builder.Services.AddSingleton(new ModuleRegistry(
-    new[] { DashboardModule.Manifest, CalendarModule.Manifest, AiAgentModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
+    new[]
+    {
+        DashboardModule.Manifest,
+        FirstStepsModule.Manifest,
+        CalendarModule.Manifest,
+        AiAgentModule.Manifest,
+        EventsModule.Manifest,
+        NewsModule.Manifest,
+        StrategiesScannersModule.Manifest,
+    }
         .Concat(ScaffoldModuleCatalog.Manifests)));
 
 var app = builder.Build();
@@ -58,6 +71,11 @@ if (!app.Environment.IsEnvironment("Testing"))
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+    using (var seedScope = app.Services.CreateScope())
+    {
+        var seeder = seedScope.ServiceProvider.GetRequiredService<MyBackend.Modules.StrategiesScanners.Infrastructure.InstrumentSeedService>();
+        await seeder.SeedAsync();
+    }
     if (SeedAdminPolicy.ShouldSeed(app.Environment))
     {
         var seedEmail = (app.Configuration["SeedAdmin:Email"] ?? "admin@tradingclub.local").Trim().ToLowerInvariant();
@@ -105,7 +123,9 @@ app.MapBrokerModule();
 app.MapCalendarModule();
 app.MapAiAgentModule();
 app.MapEventsModule();
+app.MapFirstStepsModule();
 app.MapNewsModule();
+app.MapStrategiesScannersModule();
 app.MapAuthEndpoints();
 
 var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.AdminOnly);

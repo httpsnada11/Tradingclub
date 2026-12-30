@@ -11,7 +11,6 @@ public static class ScaffoldModuleCatalog
 {
     public static IReadOnlyList<ModuleManifest> Manifests { get; } = new[]
     {
-        new ModuleManifest("first-steps", "/first-steps", "module.first-steps.name", "module.first-steps.description", "compass", ModuleLayout.AppShell, 2),
         new ModuleManifest("journal", "/journal", "module.journal.name", "module.journal.description", "journal", ModuleLayout.AppShell, 3),
         new ModuleManifest("trading-ai", "/trading-ai", "module.trading-ai.name", "module.trading-ai.description", "sparkles", ModuleLayout.AppShellImmersive, 4),
         new ModuleManifest("community", "/community", "module.community.name", "module.community.description", "users", ModuleLayout.AppShell, 7),
@@ -27,7 +26,6 @@ public static class ScaffoldModuleCatalog
         new ModuleManifest("games", "/games", "module.games.name", "module.games.description", "gamepad", ModuleLayout.AppShellImmersive, 19),
         new ModuleManifest("trading-calculator", "/trading-calculator", "module.trading-calculator.name", "module.trading-calculator.description", "calculator", ModuleLayout.AppShell, 20),
         new ModuleManifest("optimus-prime", "/optimus-prime", "module.optimus-prime.name", "module.optimus-prime.description", "layers", ModuleLayout.AppShell, 21),
-        new ModuleManifest("strategies-scanners", "/strategies-scanners", "module.strategies-scanners.name", "module.strategies-scanners.description", "radar", ModuleLayout.AppShell, 22),
     };
 }
 

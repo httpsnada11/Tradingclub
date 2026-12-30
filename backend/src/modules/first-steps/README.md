@@ -2,6 +2,15 @@
 
 Owner: Customer onboarding experience.
 
-Status: scaffold. The manifest is registered in `ScaffoldModuleCatalog`; no API, domain logic or persistence exists yet.
+Status: active.
 
-When behaviour lands, expose `FirstStepsModule` (`Manifest`, `AddFirstStepsModule`, `MapFirstStepsModule`) as the only public surface. Customer endpoints go in `api/customer`, admin authoring in `api/admin`, and integration details stay behind ports in `infrastructure`.
+Public surface:
+- `FirstStepsModule` (`Manifest`, `AddFirstStepsModule`, `MapFirstStepsModule`)
+
+Behavior:
+- Auto-tracked steps read real DB/module state (`users.is_email_verified`, `IBrokerAccountQuery` MT5 pairing and `Running` heartbeat status).
+- Manual acknowledgement steps persist in `first_steps_progress` (unique `(user_id, step_id)`).
+
+Endpoints (`CustomerOnly`):
+- `GET /api/first-steps`
+- `POST /api/first-steps/steps/{stepId}/acknowledge`
