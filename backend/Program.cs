@@ -1,4 +1,5 @@
 ﻿using MyBackend.Modules;
+using MyBackend.Modules.Academy;
 using MyBackend.Modules.Calendar;
 using MyBackend.Modules.Calendar.Api.Ingest;
 using MyBackend.Modules.Dashboard;
@@ -42,9 +43,10 @@ builder.Services.AddDashboardModule();
 builder.Services.AddEventsModule();
 builder.Services.AddZoomModule(builder.Configuration);
 builder.Services.AddNewsModule(builder.Configuration);
+builder.Services.AddAcademyModule(builder.Configuration);
 
 builder.Services.AddSingleton(new ModuleRegistry(
-    new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest }
+    new[] { DashboardModule.Manifest, CalendarModule.Manifest, EventsModule.Manifest, NewsModule.Manifest, AcademyModule.Manifest }
         .Concat(ScaffoldModuleCatalog.Manifests)));
 
 var app = builder.Build();
@@ -100,6 +102,7 @@ app.MapDashboardModule();
 app.MapCalendarModule();
 app.MapEventsModule();
 app.MapNewsModule();
+app.MapAcademyModule();
 app.MapAuthEndpoints();
 
 var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.AdminOnly);
