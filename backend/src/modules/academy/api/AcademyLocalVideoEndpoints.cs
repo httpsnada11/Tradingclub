@@ -58,6 +58,8 @@ public static class AcademyLocalVideoEndpoints
             objectKey = Uri.UnescapeDataString(objectKey ?? string.Empty);
             if (string.IsNullOrWhiteSpace(token) || exp is null || !storage.ValidateToken(objectKey, token, exp.Value))
                 return Results.Unauthorized();
+            if (http.Request.ContentLength is long length && length > options.Value.VideoStorage.MaxUploadBytes)
+                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
             var path = storage.GetFullPath(objectKey);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await using var fs = File.Create(path);

@@ -21,6 +21,163 @@ public static class AcademyAdminEndpoints
             .WithTags("Academy (admin)")
             .RequireAuthorization(AuthorizationPolicies.AdminOnly);
 
+        group.MapGet("/courses", async (IAcademyStore store, CancellationToken ct) =>
+        {
+            var courses = await store.GetAllCoursesAsync(ct);
+            var list = new List<object>(courses.Count);
+            foreach (var course in courses)
+            {
+                var lessons = await store.GetLessonsByCourseAsync(course.Id, ct);
+                var videosAttached = lessons.Count(l => !string.IsNullOrWhiteSpace(l.VideoObjectKey));
+                list.Add(new
+                {
+                    course.Id,
+                    course.Slug,
+                    course.TitleEn,
+                    course.TitleEs,
+                    course.DescriptionEn,
+                    course.DescriptionEs,
+                    course.CoverObjectKey,
+                    course.Level,
+                    course.SortOrder,
+                    course.IsPublished,
+                    lessonCount = lessons.Count,
+                    videosAttached,
+                    videoStatus = videosAttached > 0 ? "attached" : "none",
+                    course.UpdatedAtUtc
+                });
+            }
+            return Results.Ok(list);
+        }).WithName("AdminGetAcademyCourses");
+
+        group.MapGet("/lessons", async ([FromQuery] Guid? courseId, IAcademyStore store, CancellationToken ct) =>
+        {
+            var courses = courseId.HasValue
+                ? new[] { await store.GetCourseByIdAsync(courseId.Value, ct) }.Where(c => c is not null).Select(c => c!).ToList()
+                : await store.GetAllCoursesAsync(ct);
+            var list = new List<object>();
+            foreach (var course in courses)
+            {
+                var lessons = await store.GetLessonsByCourseAsync(course.Id, ct);
+                list.AddRange(lessons.Select(l => new
+                {
+                    l.Id,
+                    courseId = course.Id,
+                    courseSlug = course.Slug,
+                    courseTitleEn = course.TitleEn,
+                    l.TitleEn,
+                    l.TitleEs,
+                    l.DurationSeconds,
+                    l.SortOrder,
+                    l.IsPublished,
+                    l.VideoObjectKey,
+                    videoStatus = string.IsNullOrWhiteSpace(l.VideoObjectKey) ? "none" : "attached",
+                    l.UpdatedAtUtc
+                }));
+            }
+            return Results.Ok(list);
+        }).WithName("AdminGetAcademyLessons");
+
+        group.MapGet("/courses/{id:guid}", async (Guid id, IAcademyStore store, CancellationToken ct) =>
+        {
+            var course = await store.GetCourseByIdAsync(id, ct);
+            if (course is null) return Results.NotFound(new { error = "Course not found." });
+            var lessons = await store.GetLessonsByCourseAsync(id, ct);
+            var quizzes = new List<AcademyQuiz>();
+            quizzes.AddRange(await store.GetQuizzesByCourseAsync(id, ct));
+            foreach (var lesson in lessons) quizzes.AddRange(await store.GetQuizzesByLessonAsync(lesson.Id, ct));
+            quizzes = quizzes.GroupBy(q => q.Id).Select(g => g.First()).OrderBy(q => q.CreatedAtUtc).ToList();
+            var quizDtos = new List<object>();
+            foreach (var quiz in quizzes)
+            {
+                var questions = await store.GetQuestionsAsync(quiz.Id, ct);
+                quizDtos.Add(new { quiz.Id, quiz.CourseId, quiz.LessonId, quiz.TitleEn, quiz.TitleEs, quiz.PassPercent, quiz.IsPublished, questionCount = questions.Count, quiz.UpdatedAtUtc });
+            }
+            var videosAttached = lessons.Count(l => !string.IsNullOrWhiteSpace(l.VideoObjectKey));
+            return Results.Ok(new
+            {
+                course.Id,
+                course.Slug,
+                course.TitleEn,
+                course.TitleEs,
+                course.DescriptionEn,
+                course.DescriptionEs,
+                course.CoverObjectKey,
+                course.Level,
+                course.SortOrder,
+                course.IsPublished,
+                course.CreatedAtUtc,
+                course.UpdatedAtUtc,
+                lessonCount = lessons.Count,
+                videosAttached,
+                videoStatus = videosAttached > 0 ? "attached" : "none",
+                lessons = lessons.Select(l => new
+                {
+                    l.Id,
+                    l.TitleEn,
+                    l.TitleEs,
+                    l.DescriptionEn,
+                    l.DescriptionEs,
+                    l.DurationSeconds,
+                    l.SortOrder,
+                    l.IsPublished,
+                    l.VideoObjectKey,
+                    videoStatus = string.IsNullOrWhiteSpace(l.VideoObjectKey) ? "none" : "attached",
+                    l.UpdatedAtUtc
+                }),
+                quizzes = quizDtos
+            });
+        }).WithName("AdminGetAcademyCourse");
+
+        group.MapGet("/quizzes/{id:guid}", async (Guid id, IAcademyStore store, CancellationToken ct) =>
+        {
+            var quiz = await store.GetQuizAsync(id, ct);
+            if (quiz is null) return Results.NotFound(new { error = "Quiz not found." });
+            var questions = await store.GetQuestionsAsync(id, ct);
+            return Results.Ok(new
+            {
+                quiz.Id,
+                quiz.CourseId,
+                quiz.LessonId,
+                quiz.TitleEn,
+                quiz.TitleEs,
+                quiz.PassPercent,
+                quiz.IsPublished,
+                quiz.CreatedAtUtc,
+                quiz.UpdatedAtUtc,
+                questions = questions.OrderBy(q => q.SortOrder).Select(q => new
+                {
+                    q.Id,
+                    q.QuizId,
+                    q.TextEn,
+                    q.TextEs,
+                    options = JsonSerializer.Deserialize<JsonElement>(q.OptionsJson),
+                    q.CorrectOptionIndex,
+                    q.ExplanationEn,
+                    q.ExplanationEs,
+                    q.SortOrder
+                })
+            });
+        }).WithName("AdminGetAcademyQuiz");
+
+        group.MapPut("/courses/reorder", async ([FromBody] ReorderRequest body, IAcademyStore store, CancellationToken ct) =>
+        {
+            var ids = body.Ids?.Where(id => id != Guid.Empty).Distinct().ToList();
+            if (ids is null || ids.Count == 0) return Results.BadRequest(new { error = "Ids are required." });
+            await store.ReorderCoursesAsync(ids, ct);
+            return Results.NoContent();
+        }).WithName("AdminReorderAcademyCourses");
+
+        group.MapDelete("/courses/{id:guid}", async (Guid id, IAcademyStore store, CancellationToken ct) =>
+        {
+            var course = await store.GetCourseByIdAsync(id, ct);
+            if (course is null) return Results.NotFound(new { error = "Course not found." });
+            if (await store.HasCourseLearnerActivityAsync(id, ct))
+                return Results.Conflict(new { error = "Course deletion is blocked because learners have progress, quiz attempts or certificates. Unpublish it instead." });
+            await store.DeleteCourseAsync(id, ct);
+            return Results.NoContent();
+        }).WithName("AdminDeleteAcademyCourse");
+
         group.MapPost("/courses", async ([FromBody] UpsertCourseRequest body, IAcademyStore store, TimeProvider clock, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(body.Slug) || string.IsNullOrWhiteSpace(body.TitleEn)) return Results.BadRequest(new { error = "Slug and TitleEn are required." });
@@ -113,6 +270,37 @@ public static class AcademyAdminEndpoints
             return Results.Ok(existing);
         });
 
+        group.MapPut("/courses/{courseId:guid}/lessons/reorder", async (Guid courseId, [FromBody] ReorderRequest body, IAcademyStore store, CancellationToken ct) =>
+        {
+            var course = await store.GetCourseByIdAsync(courseId, ct);
+            if (course is null) return Results.NotFound(new { error = "Course not found." });
+            var ids = body.Ids?.Where(id => id != Guid.Empty).Distinct().ToList();
+            if (ids is null || ids.Count == 0) return Results.BadRequest(new { error = "Ids are required." });
+            await store.ReorderLessonsAsync(courseId, ids, ct);
+            return Results.NoContent();
+        }).WithName("AdminReorderAcademyLessons");
+
+        group.MapDelete("/lessons/{id:guid}", async (Guid id, IAcademyStore store, CancellationToken ct) =>
+        {
+            var lesson = await store.GetLessonAsync(id, ct);
+            if (lesson is null) return Results.NotFound(new { error = "Lesson not found." });
+            if (await store.HasLessonLearnerActivityAsync(id, ct))
+                return Results.Conflict(new { error = "Lesson deletion is blocked because learners have progress or quiz attempts. Unpublish it instead." });
+            await store.DeleteLessonAsync(id, ct);
+            return Results.NoContent();
+        }).WithName("AdminDeleteAcademyLesson");
+
+        group.MapDelete("/lessons/{id:guid}/video", async (Guid id, IAcademyStore store, TimeProvider clock, CancellationToken ct) =>
+        {
+            var lesson = await store.GetLessonAsync(id, ct);
+            if (lesson is null) return Results.NotFound(new { error = "Lesson not found." });
+            lesson.VideoObjectKey = null;
+            lesson.DurationSeconds = 0;
+            lesson.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+            await store.UpdateLessonAsync(lesson, ct);
+            return Results.Ok(new { lessonId = lesson.Id, videoStatus = "none", durationSeconds = lesson.DurationSeconds });
+        }).WithName("AdminRemoveAcademyLessonVideo");
+
         group.MapPost("/lessons/{id:guid}/video-upload-url", async (Guid id, [FromBody] VideoUploadRequest body, IAcademyStore store, IVideoStorage storage, AcademyOptions options, CancellationToken ct) =>
         {
             var lesson = await store.GetLessonAsync(id, ct);
@@ -128,7 +316,15 @@ public static class AcademyAdminEndpoints
             try
             {
                 var upload = await storage.CreateUploadUrlAsync(objectKey, contentType, ct);
-                return Results.Ok(new { uploadUrl = upload.Url, objectKey = upload.ObjectKey, expiresAtUtc = upload.ExpiresAtUtc, contentType });
+                return Results.Ok(new
+                {
+                    uploadUrl = upload.Url,
+                    objectKey = upload.ObjectKey,
+                    expiresAtUtc = upload.ExpiresAtUtc,
+                    contentType,
+                    maxUploadBytes = options.VideoStorage.MaxUploadBytes,
+                    allowedContentTypes = AllowedVideoContentTypes
+                });
             }
             catch (VideoStorageNotConfiguredException)
             {
@@ -214,9 +410,31 @@ public static class AcademyAdminEndpoints
 
         group.MapPut("/questions/{id:guid}", async (Guid id, [FromBody] UpsertQuestionRequest body, IAcademyStore store, CancellationToken ct) =>
         {
-            // simple replace pattern: load/store by direct record not exposed; keep minimal
-            return Results.StatusCode(501); // not needed for v1; create/delete via quiz is enough
-        });
+            var existing = await store.GetQuestionAsync(id, ct);
+            if (existing is null) return Results.NotFound(new { error = "Question not found." });
+            if (body.Options is not null)
+            {
+                if (body.Options.Count < 2) return Results.BadRequest(new { error = "At least 2 options are required." });
+                if (body.CorrectOptionIndex < 0 || body.CorrectOptionIndex >= body.Options.Count) return Results.BadRequest(new { error = "CorrectOptionIndex is out of range." });
+                existing.OptionsJson = JsonSerializer.Serialize(body.Options);
+                existing.CorrectOptionIndex = body.CorrectOptionIndex;
+            }
+            existing.TextEn = body.TextEn?.Trim() ?? existing.TextEn;
+            existing.TextEs = body.TextEs?.Trim() ?? existing.TextEs;
+            existing.ExplanationEn = body.ExplanationEn is null ? existing.ExplanationEn : NullIfEmpty(body.ExplanationEn);
+            existing.ExplanationEs = body.ExplanationEs is null ? existing.ExplanationEs : NullIfEmpty(body.ExplanationEs);
+            if (body.SortOrder.HasValue) existing.SortOrder = body.SortOrder.Value;
+            await store.UpdateQuestionAsync(existing, ct);
+            return Results.Ok(existing);
+        }).WithName("AdminUpdateAcademyQuestion");
+
+        group.MapDelete("/questions/{id:guid}", async (Guid id, IAcademyStore store, CancellationToken ct) =>
+        {
+            var existing = await store.GetQuestionAsync(id, ct);
+            if (existing is null) return Results.NotFound(new { error = "Question not found." });
+            await store.DeleteQuestionAsync(id, ct);
+            return Results.NoContent();
+        }).WithName("AdminDeleteAcademyQuestion");
 
         return group;
     }
@@ -238,3 +456,4 @@ public sealed record VideoAttachRequest(string? ObjectKey, int? DurationSeconds)
 public sealed record UpsertQuizRequest(Guid? CourseId, Guid? LessonId, string? TitleEn, string? TitleEs, int? PassPercent, bool? IsPublished);
 public sealed record UpsertQuestionRequest(string? TextEn, string? TextEs, List<LocalizedOption>? Options, int CorrectOptionIndex, string? ExplanationEn, string? ExplanationEs, int? SortOrder);
 public sealed record LocalizedOption(string En, string Es);
+public sealed record ReorderRequest(List<Guid>? Ids);

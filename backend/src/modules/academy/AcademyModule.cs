@@ -40,6 +40,7 @@ public static class AcademyModule
         services.AddScoped<IAcademyStore, EfAcademyStore>();
         services.AddScoped<AcademyService>();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<AcademyOptions>>().Value);
+        services.AddAcademyRateLimiting(options.CertificateRateLimitPerMinute);
 
         var provider = options.VideoStorage.Provider?.Trim();
         if (string.Equals(provider, VideoStorageOptions.S3Provider, StringComparison.OrdinalIgnoreCase))

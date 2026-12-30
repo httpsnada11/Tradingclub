@@ -8,6 +8,7 @@ public sealed class AcademyOptions
     public int LessonPoints { get; set; } = 10;
     public int QuizPassPoints { get; set; } = 20;
     public bool SeedDevelopmentData { get; set; } = true;
+    public int CertificateRateLimitPerMinute { get; set; } = 30;
 
     public VideoStorageOptions VideoStorage { get; set; } = new();
 }

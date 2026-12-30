@@ -86,7 +86,7 @@ public static class AcademyEndpoints
         {
             var result = await service.GetCertificateByCodeAsync(code, ct);
             return result.Ok ? Results.Ok(result.Value) : Problem(result);
-        }).WithName("GetAcademyCertificateByCode").AllowAnonymous(); // public verification by code
+        }).WithName("GetAcademyCertificateByCode").AllowAnonymous().RequireRateLimiting(AcademyRateLimit.CertificatePolicy); // public verification by code
 
         return app;
     }

@@ -31,7 +31,7 @@ public sealed class LocalDiskVideoStorage : IVideoStorage
         var encodedKey = Uri.EscapeDataString(objectKey);
         var encodedToken = Uri.EscapeDataString(token);
         var encodedExp = Uri.EscapeDataString(expires.ToUnixTimeSeconds().ToString());
-        var url = $"/api/academy/local-video/{encodedKey}?token={encodedToken}&exp={encodedExp}";
+        var url = $"{PublicBaseUrl()}/api/academy/local-video/{encodedKey}?token={encodedToken}&exp={encodedExp}";
         return Task.FromResult(new VideoPlaybackUrl(url, expires));
     }
 
@@ -43,7 +43,7 @@ public sealed class LocalDiskVideoStorage : IVideoStorage
         var encodedKey = Uri.EscapeDataString(objectKey);
         var encodedToken = Uri.EscapeDataString(token);
         var encodedExp = Uri.EscapeDataString(expires.ToUnixTimeSeconds().ToString());
-        var url = $"/api/academy/local-video/{encodedKey}?token={encodedToken}&exp={encodedExp}&upload=1";
+        var url = $"{PublicBaseUrl()}/api/academy/local-video/{encodedKey}?token={encodedToken}&exp={encodedExp}&upload=1";
         return Task.FromResult(new VideoUploadUrl(url, objectKey, expires));
     }
 
@@ -72,6 +72,9 @@ public sealed class LocalDiskVideoStorage : IVideoStorage
 
     public string GetContentType(string objectKey)
         => ContentTypes.TryGetContentType(objectKey, out var contentType) ? contentType : "application/octet-stream";
+
+    private string PublicBaseUrl()
+        => string.IsNullOrWhiteSpace(_options.PublicBaseUrl) ? string.Empty : _options.PublicBaseUrl.TrimEnd('/');
 
     public static string CreateToken(string objectKey, DateTimeOffset expires, string key)
     {

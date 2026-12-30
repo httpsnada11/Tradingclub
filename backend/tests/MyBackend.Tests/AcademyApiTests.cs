@@ -14,6 +14,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using MyBackend.Data;
+using MyBackend.Models;
 using MyBackend.Modules.Academy;
 using MyBackend.Modules.Academy.Application;
 using MyBackend.Modules.Academy.Infrastructure;
@@ -41,7 +42,8 @@ public sealed class AcademyApiTests : IAsyncLifetime
             ["Academy:SeedDevelopmentData"] = "false",
             ["Academy:VideoStorage:Provider"] = "LocalDisk",
             ["Academy:VideoStorage:LocalRoot"] = Path.Combine(Path.GetTempPath(), "academy-tests-" + Guid.NewGuid()),
-            ["Academy:VideoStorage:PlaybackTokenKey"] = "TEST_ONLY_ACADEMY_PLAYBACK_KEY_32_CHARS_MIN"
+            ["Academy:VideoStorage:PlaybackTokenKey"] = "TEST_ONLY_ACADEMY_PLAYBACK_KEY_32_CHARS_MIN",
+            ["Academy:CertificateRateLimitPerMinute"] = "3"
         };
         _config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var builder = WebApplication.CreateBuilder();
@@ -53,6 +55,7 @@ public sealed class AcademyApiTests : IAsyncLifetime
         builder.Services.AddAcademyModule(_config);
         _app = builder.Build();
         _app.UseRouting();
+        _app.UseRateLimiter();
         _app.UseAuthentication();
         _app.UseMiddleware<AuthMiddleware>();
         _app.UseAuthorization();
@@ -366,6 +369,227 @@ public sealed class AcademyApiTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, json2.GetProperty("continue").ValueKind);
     }
 
+    [Fact]
+    public async Task Admin_can_update_and_delete_question()
+    {
+        var quizId = await GetQuizIdAsync();
+        using var create = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/quizzes/{quizId}/questions")
+        { Content = JsonContent.Create(new { textEn = "Original", textEs = "Original ES", options = new[] { new { en = "Yes", es = "Sí" }, new { en = "No", es = "No" } }, correctOptionIndex = 0, explanationEn = "because", sortOrder = 5 }) };
+        AddToken(create, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var createRes = await _client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var questionId = JsonDocument.Parse(await createRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        using var update = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/academy/questions/{questionId}")
+        { Content = JsonContent.Create(new { textEn = "Updated", textEs = "Actualizada", options = new[] { new { en = "A", es = "A" }, new { en = "B", es = "B" }, new { en = "C", es = "C" } }, correctOptionIndex = 2, explanationEs = "porque", sortOrder = 1 }) };
+        AddToken(update, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var updateRes = await _client.SendAsync(update);
+        Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
+        var updated = JsonDocument.Parse(await updateRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("Updated", updated.GetProperty("textEn").GetString());
+        Assert.Equal(2, updated.GetProperty("correctOptionIndex").GetInt32());
+        Assert.Equal(1, updated.GetProperty("sortOrder").GetInt32());
+
+        using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/academy/questions/{questionId}");
+        AddToken(delete, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(delete)).StatusCode);
+
+        using var detail = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/quizzes/{quizId}");
+        AddToken(detail, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var detailJson = JsonDocument.Parse(await (await _client.SendAsync(detail)).Content.ReadAsStringAsync()).RootElement;
+        Assert.DoesNotContain(detailJson.GetProperty("questions").EnumerateArray(), q => q.GetProperty("id").GetGuid() == questionId);
+    }
+
+    [Fact]
+    public async Task Admin_can_reorder_courses_and_lessons()
+    {
+        using var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/admin/academy/courses");
+        AddToken(listReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var list = JsonDocument.Parse(await (await _client.SendAsync(listReq)).Content.ReadAsStringAsync()).RootElement;
+        var courseIds = list.EnumerateArray().OrderBy(c => c.GetProperty("sortOrder").GetInt32()).Select(c => c.GetProperty("id").GetGuid()).Reverse().ToList();
+
+        using var reorder = new HttpRequestMessage(HttpMethod.Put, "/api/admin/academy/courses/reorder") { Content = JsonContent.Create(new { ids = courseIds }) };
+        AddToken(reorder, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(reorder)).StatusCode);
+
+        using var listReq2 = new HttpRequestMessage(HttpMethod.Get, "/api/admin/academy/courses");
+        AddToken(listReq2, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var list2 = JsonDocument.Parse(await (await _client.SendAsync(listReq2)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(courseIds[0], list2.EnumerateArray().OrderBy(c => c.GetProperty("sortOrder").GetInt32()).First().GetProperty("id").GetGuid());
+
+        var courseId = courseIds[0];
+        using var detailReq = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/courses/{courseId}");
+        AddToken(detailReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var detail = JsonDocument.Parse(await (await _client.SendAsync(detailReq)).Content.ReadAsStringAsync()).RootElement;
+        var lessonIds = detail.GetProperty("lessons").EnumerateArray().OrderBy(l => l.GetProperty("sortOrder").GetInt32()).Select(l => l.GetProperty("id").GetGuid()).Reverse().ToList();
+        if (lessonIds.Count > 1)
+        {
+            using var lessonReorder = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/academy/courses/{courseId}/lessons/reorder") { Content = JsonContent.Create(new { ids = lessonIds }) };
+            AddToken(lessonReorder, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+            Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(lessonReorder)).StatusCode);
+            using var detailReq2 = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/courses/{courseId}");
+            AddToken(detailReq2, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+            var detail2 = JsonDocument.Parse(await (await _client.SendAsync(detailReq2)).Content.ReadAsStringAsync()).RootElement;
+            Assert.Equal(lessonIds[0], detail2.GetProperty("lessons").EnumerateArray().OrderBy(l => l.GetProperty("sortOrder").GetInt32()).First().GetProperty("id").GetGuid());
+        }
+    }
+
+    [Fact]
+    public async Task Admin_delete_blocks_with_learner_activity_and_hard_deletes_clean_content()
+    {
+        var lessonId = await GetLessonIdAsync("foundations", "Video lesson");
+        await CompleteVideoLessonAsync("cust-delete", lessonId);
+
+        using var blockedLesson = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/academy/lessons/{lessonId}");
+        AddToken(blockedLesson, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(blockedLesson)).StatusCode);
+
+        using var blockedCourse = new HttpRequestMessage(HttpMethod.Delete, "/api/admin/academy/courses/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        AddToken(blockedCourse, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(blockedCourse)).StatusCode);
+
+        using var createCourse = new HttpRequestMessage(HttpMethod.Post, "/api/admin/academy/courses")
+        { Content = JsonContent.Create(new { slug = "throwaway-" + Guid.NewGuid().ToString("N"), titleEn = "Throwaway", level = "beginner" }) };
+        AddToken(createCourse, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var courseRes = await _client.SendAsync(createCourse);
+        Assert.Equal(HttpStatusCode.Created, courseRes.StatusCode);
+        var throwawayId = JsonDocument.Parse(await courseRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        using var createLesson = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/courses/{throwawayId}/lessons")
+        { Content = JsonContent.Create(new { titleEn = "Throwaway lesson" }) };
+        AddToken(createLesson, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var lessonRes = await _client.SendAsync(createLesson);
+        Assert.Equal(HttpStatusCode.Created, lessonRes.StatusCode);
+        var throwawayLessonId = JsonDocument.Parse(await lessonRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        using var deleteLesson = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/academy/lessons/{throwawayLessonId}");
+        AddToken(deleteLesson, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(deleteLesson)).StatusCode);
+
+        using var deleteCourse = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/academy/courses/{throwawayId}");
+        AddToken(deleteCourse, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(deleteCourse)).StatusCode);
+
+        using var getDeleted = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/courses/{throwawayId}");
+        AddToken(getDeleted, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(getDeleted)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_course_list_includes_drafts_counts_and_video_status()
+    {
+        using var createCourse = new HttpRequestMessage(HttpMethod.Post, "/api/admin/academy/courses")
+        { Content = JsonContent.Create(new { slug = "draft-" + Guid.NewGuid().ToString("N"), titleEn = "Draft course", level = "intermediate", isPublished = false }) };
+        AddToken(createCourse, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var courseRes = await _client.SendAsync(createCourse);
+        var courseId = JsonDocument.Parse(await courseRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        Guid lesson1;
+        using (var createLesson1 = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/courses/{courseId}/lessons") { Content = JsonContent.Create(new { titleEn = "No video", sortOrder = 1 }) })
+        {
+            AddToken(createLesson1, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+            lesson1 = JsonDocument.Parse(await (await _client.SendAsync(createLesson1)).Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+        }
+        Guid lesson2;
+        using (var createLesson2 = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/courses/{courseId}/lessons") { Content = JsonContent.Create(new { titleEn = "With video", sortOrder = 2 }) })
+        {
+            AddToken(createLesson2, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+            lesson2 = JsonDocument.Parse(await (await _client.SendAsync(createLesson2)).Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+        }
+        using (var updateLesson = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/academy/lessons/{lesson2}") { Content = JsonContent.Create(new { videoObjectKey = $"academy/lessons/{lesson2}/sample.mp4", durationSeconds = 42 }) })
+        {
+            AddToken(updateLesson, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+            Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(updateLesson)).StatusCode);
+        }
+
+        using var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/admin/academy/courses");
+        AddToken(listReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var list = JsonDocument.Parse(await (await _client.SendAsync(listReq)).Content.ReadAsStringAsync()).RootElement;
+        var draft = list.EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == courseId);
+        Assert.False(draft.GetProperty("isPublished").GetBoolean());
+        Assert.Equal(2, draft.GetProperty("lessonCount").GetInt32());
+        Assert.Equal(1, draft.GetProperty("videosAttached").GetInt32());
+        Assert.Equal("attached", draft.GetProperty("videoStatus").GetString());
+
+        using var detailReq = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/courses/{courseId}");
+        AddToken(detailReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var detail = JsonDocument.Parse(await (await _client.SendAsync(detailReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(new[] { "none", "attached" }, detail.GetProperty("lessons").EnumerateArray().OrderBy(l => l.GetProperty("sortOrder").GetInt32()).Select(l => l.GetProperty("videoStatus").GetString()).ToArray());
+
+        using var lessonsReq = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/academy/lessons?courseId={courseId}");
+        AddToken(lessonsReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var lessonsJson = JsonDocument.Parse(await (await _client.SendAsync(lessonsReq)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(2, lessonsJson.GetArrayLength());
+        Assert.All(lessonsJson.EnumerateArray(), lesson => Assert.Equal(courseId, lesson.GetProperty("courseId").GetGuid()));
+        Assert.Equal(new[] { "none", "attached" }, lessonsJson.EnumerateArray().OrderBy(l => l.GetProperty("sortOrder").GetInt32()).Select(l => l.GetProperty("videoStatus").GetString()).ToArray());
+    }
+
+    [Fact]
+    public async Task Local_disk_upload_url_accepts_put_and_attach()
+    {
+        using var createCourse = new HttpRequestMessage(HttpMethod.Post, "/api/admin/academy/courses")
+        { Content = JsonContent.Create(new { slug = "upload-" + Guid.NewGuid().ToString("N"), titleEn = "Upload course", level = "beginner" }) };
+        AddToken(createCourse, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var courseId = JsonDocument.Parse(await (await _client.SendAsync(createCourse)).Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        using var createLesson = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/courses/{courseId}/lessons")
+        { Content = JsonContent.Create(new { titleEn = "Upload lesson" }) };
+        AddToken(createLesson, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var lessonId = JsonDocument.Parse(await (await _client.SendAsync(createLesson)).Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        using var uploadReq = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/lessons/{lessonId}/video-upload-url")
+        { Content = JsonContent.Create(new { contentType = "video/mp4", sizeBytes = 4 }) };
+        AddToken(uploadReq, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var uploadRes = await _client.SendAsync(uploadReq);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+        var uploadJson = JsonDocument.Parse(await uploadRes.Content.ReadAsStringAsync()).RootElement;
+        var uploadUrl = uploadJson.GetProperty("uploadUrl").GetString()!;
+        var objectKey = uploadJson.GetProperty("objectKey").GetString()!;
+        Assert.Contains("upload=1", uploadUrl);
+        Assert.True(uploadJson.GetProperty("maxUploadBytes").GetInt64() > 0);
+
+        using var put = new HttpRequestMessage(HttpMethod.Put, uploadUrl) { Content = new ByteArrayContent(new byte[] { 1, 2, 3, 4 }) };
+        put.Content.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(put)).StatusCode);
+
+        using var attach = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/academy/lessons/{lessonId}/video-attach")
+        { Content = JsonContent.Create(new { objectKey, durationSeconds = 12 }) };
+        AddToken(attach, "admin-1", "Admin", UserRoles.Admin, UserAudiences.Admin);
+        var attachRes = await _client.SendAsync(attach);
+        Assert.Equal(HttpStatusCode.OK, attachRes.StatusCode);
+        Assert.Equal(12, JsonDocument.Parse(await attachRes.Content.ReadAsStringAsync()).RootElement.GetProperty("durationSeconds").GetInt32());
+    }
+
+    [Fact]
+    public async Task Certificate_detail_is_minimal_and_rate_limited()
+    {
+        await using (var db = await _dbFactory.CreateDbContextAsync())
+        {
+            db.Set<AcademyCertificateRecord>().Add(new AcademyCertificateRecord
+            {
+                Id = Guid.NewGuid(),
+                UserId = "cust-cert-min",
+                CourseId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+                IssuedAtUtc = DateTime.UtcNow,
+                PublicCode = "CERTMIN"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using (var first = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/CERTMIN"))
+        {
+            var firstRes = await _client.SendAsync(first);
+            Assert.Equal(HttpStatusCode.OK, firstRes.StatusCode);
+            var json = JsonDocument.Parse(await firstRes.Content.ReadAsStringAsync()).RootElement;
+            Assert.Equal(new[] { "courseTitle", "initials", "issuedAtUtc" }, json.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray());
+            Assert.Equal("Advanced Path", json.GetProperty("courseTitle").GetString());
+            Assert.Equal("AL", json.GetProperty("initials").GetString());
+        }
+        using (var second = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/CERTMIN")) Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(second)).StatusCode);
+        using (var third = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/CERTMIN")) Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(third)).StatusCode);
+        using (var fourth = new HttpRequestMessage(HttpMethod.Get, "/api/academy/certificates/CERTMIN")) Assert.Equal(HttpStatusCode.TooManyRequests, (await _client.SendAsync(fourth)).StatusCode);
+    }
+
     private async Task SeedAsync()
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
@@ -378,7 +602,8 @@ public sealed class AcademyApiTests : IAsyncLifetime
         var lesson4 = new AcademyLessonRecord { Id = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), CourseId = course2.Id, TitleEn = "Execution models", TitleEs = "", DescriptionEn = "d", DescriptionEs = "", SortOrder = 2, IsPublished = true, DurationSeconds = 1200, CreatedAtUtc = now, UpdatedAtUtc = now };
         var quiz = new AcademyQuizRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa10"), CourseId = course.Id, TitleEn = "Quiz", TitleEs = "Quiz", PassPercent = 70, IsPublished = true, CreatedAtUtc = now, UpdatedAtUtc = now };
         var q1 = new AcademyQuestionRecord { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11"), QuizId = quiz.Id, SortOrder = 1, TextEn = "Q1", TextEs = "P1", OptionsJson = "[{\"en\":\"A\",\"es\":\"A\"},{\"en\":\"B\",\"es\":\"B\"}]", CorrectOptionIndex = 1 };
-        db.AddRange(course, lesson1, lesson2, course2, lesson3, lesson4, quiz, q1);
+        var user = new User { Id = "cust-cert-min", FullName = "Ada Lovelace", Email = "ada@example.test", Role = "customer" };
+        db.AddRange(course, lesson1, lesson2, course2, lesson3, lesson4, quiz, q1, user);
         await db.SaveChangesAsync();
     }
 

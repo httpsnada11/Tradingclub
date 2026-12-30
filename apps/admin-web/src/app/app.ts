@@ -27,6 +27,7 @@ export class App {
     { path: '/copy-trading', label: 'Copy Trading Safety', exact: false },
     { path: '/loyalty-ib', label: 'Loyalty & IB', exact: false },
     { path: '/events', label: 'Events', exact: false },
+    { path: '/academy', label: 'Academy', exact: false },
     { path: '/settings', label: 'Feature Flags', exact: false },
   ];
 

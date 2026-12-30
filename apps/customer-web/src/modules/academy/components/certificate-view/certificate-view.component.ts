@@ -24,9 +24,10 @@ import { AcademyContentService } from '../../i18n/academy-content.service';
           <div class="academy__certificate">
             <div class="academy__certificate-frame">
               <p class="academy__eyebrow">{{ t('academy.certificate.title') }}</p>
-              <h2 class="academy__certificate-title">{{ cert.courseTitle || cert.courseSlug || t('academy.certificate.title') }}</h2>
+              <h2 class="academy__certificate-title">{{ cert.courseTitle || t('academy.certificate.title') }}</h2>
+              <p class="academy__muted">{{ t('academy.certificate.awardedTo') }} {{ cert.initials }}</p>
               <p class="academy__muted">{{ t('academy.certificate.verifyNote') }}</p>
-              <p class="academy__certificate-code">{{ cert.publicCode }}</p>
+              <p class="academy__certificate-code">{{ code() }}</p>
               <p class="academy__small" style="margin-top: var(--space-3)">
                 {{ t('academy.certificate.issued') }} {{ cert.issuedAtUtc.slice(0, 10) }}
               </p>

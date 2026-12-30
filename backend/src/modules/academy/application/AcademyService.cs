@@ -543,7 +543,20 @@ public sealed class AcademyService
         var cert = await _store.GetCertificateByCodeAsync(code.Trim(), cancellationToken);
         if (cert is null) return AcademyServiceResult<object>.Fail(404, "Certificate not found.");
         var course = await _store.GetCourseByIdAsync(cert.CourseId, cancellationToken);
-        return AcademyServiceResult<object>.Success(new { publicCode = cert.PublicCode, courseTitle = course?.TitleEn, courseSlug = course?.Slug, issuedAtUtc = cert.IssuedAtUtc });
+        var fullName = await _store.GetUserFullNameAsync(cert.UserId, cancellationToken);
+        return AcademyServiceResult<object>.Success(new
+        {
+            courseTitle = course?.TitleEn,
+            issuedAtUtc = cert.IssuedAtUtc,
+            initials = Initials(fullName)
+        });
+    }
+
+    internal static string Initials(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return "TC";
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
     }
 
     private async Task<bool> CanAccessQuizAsync(AcademyQuiz quiz, CancellationToken cancellationToken)

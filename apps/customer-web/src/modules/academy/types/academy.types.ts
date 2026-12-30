@@ -176,10 +176,9 @@ export interface AcademyCertificate {
 }
 
 export interface CertificateDetail {
-  publicCode: string;
   courseTitle: string | null;
-  courseSlug: string | null;
   issuedAtUtc: string;
+  initials: string;
 }
 
 export type AcademyView =

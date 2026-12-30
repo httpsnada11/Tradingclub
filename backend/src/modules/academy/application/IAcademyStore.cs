@@ -54,6 +54,15 @@ public interface IAcademyStore
     Task UpdateQuizAsync(AcademyQuiz quiz, CancellationToken cancellationToken);
     Task AddQuestionAsync(AcademyQuestion question, CancellationToken cancellationToken);
     Task UpdateQuestionAsync(AcademyQuestion question, CancellationToken cancellationToken);
+    Task<AcademyQuestion?> GetQuestionAsync(Guid id, CancellationToken cancellationToken);
+    Task DeleteQuestionAsync(Guid id, CancellationToken cancellationToken);
     Task DeleteQuestionsByQuizAsync(Guid quizId, CancellationToken cancellationToken);
+    Task DeleteLessonAsync(Guid id, CancellationToken cancellationToken);
+    Task DeleteCourseAsync(Guid id, CancellationToken cancellationToken);
+    Task ReorderCoursesAsync(IReadOnlyList<Guid> orderedIds, CancellationToken cancellationToken);
+    Task ReorderLessonsAsync(Guid courseId, IReadOnlyList<Guid> orderedIds, CancellationToken cancellationToken);
+    Task<bool> HasLessonLearnerActivityAsync(Guid lessonId, CancellationToken cancellationToken);
+    Task<bool> HasCourseLearnerActivityAsync(Guid courseId, CancellationToken cancellationToken);
+    Task<string?> GetUserFullNameAsync(string userId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

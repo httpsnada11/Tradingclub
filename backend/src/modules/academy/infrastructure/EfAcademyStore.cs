@@ -245,6 +245,119 @@ public sealed class EfAcademyStore(IDbContextFactory<AppDbContext> factory) : IA
     { await using var db = factory.CreateDbContext(); db.Set<AcademyQuestionRecord>().Update(ToRecord(question)); await db.SaveChangesAsync(cancellationToken); }
     public async Task DeleteQuestionsByQuizAsync(Guid quizId, CancellationToken cancellationToken)
     { await using var db = factory.CreateDbContext(); var rows = await db.Set<AcademyQuestionRecord>().Where(q => q.QuizId == quizId).ToListAsync(cancellationToken); db.RemoveRange(rows); await db.SaveChangesAsync(cancellationToken); }
+
+    public async Task<AcademyQuestion?> GetQuestionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var row = await db.Set<AcademyQuestionRecord>().AsNoTracking().FirstOrDefaultAsync(q => q.Id == id, cancellationToken);
+        return row is null ? null : ToDomain(row);
+    }
+
+    public async Task DeleteQuestionAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var row = await db.Set<AcademyQuestionRecord>().FirstOrDefaultAsync(q => q.Id == id, cancellationToken);
+        if (row is null) return;
+        db.Remove(row);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteLessonAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var lesson = await db.Set<AcademyLessonRecord>().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+        if (lesson is null) return;
+        var quizIds = await db.Set<AcademyQuizRecord>().Where(q => q.LessonId == id).Select(q => q.Id).ToListAsync(cancellationToken);
+        await RemoveQuizDataAsync(db, quizIds, cancellationToken);
+        var progress = await db.Set<AcademyLessonProgressRecord>().Where(p => p.LessonId == id).ToListAsync(cancellationToken);
+        db.RemoveRange(progress);
+        db.Remove(lesson);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteCourseAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var course = await db.Set<AcademyCourseRecord>().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return;
+        var lessonIds = await db.Set<AcademyLessonRecord>().Where(l => l.CourseId == id).Select(l => l.Id).ToListAsync(cancellationToken);
+        var quizIds = await db.Set<AcademyQuizRecord>()
+            .Where(q => q.CourseId == id || (q.LessonId.HasValue && lessonIds.Contains(q.LessonId.Value)))
+            .Select(q => q.Id)
+            .ToListAsync(cancellationToken);
+        await RemoveQuizDataAsync(db, quizIds, cancellationToken);
+        var progress = await db.Set<AcademyLessonProgressRecord>().Where(p => lessonIds.Contains(p.LessonId)).ToListAsync(cancellationToken);
+        db.RemoveRange(progress);
+        var lessons = await db.Set<AcademyLessonRecord>().Where(l => l.CourseId == id).ToListAsync(cancellationToken);
+        db.RemoveRange(lessons);
+        var certificates = await db.Set<AcademyCertificateRecord>().Where(c => c.CourseId == id).ToListAsync(cancellationToken);
+        db.RemoveRange(certificates);
+        db.Remove(course);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task RemoveQuizDataAsync(AppDbContext db, IReadOnlyList<Guid> quizIds, CancellationToken cancellationToken)
+    {
+        if (quizIds.Count == 0) return;
+        var questions = await db.Set<AcademyQuestionRecord>().Where(q => quizIds.Contains(q.QuizId)).ToListAsync(cancellationToken);
+        db.RemoveRange(questions);
+        var attempts = await db.Set<AcademyQuizAttemptRecord>().Where(a => quizIds.Contains(a.QuizId)).ToListAsync(cancellationToken);
+        db.RemoveRange(attempts);
+        var quizzes = await db.Set<AcademyQuizRecord>().Where(q => quizIds.Contains(q.Id)).ToListAsync(cancellationToken);
+        db.RemoveRange(quizzes);
+    }
+
+    public async Task ReorderCoursesAsync(IReadOnlyList<Guid> orderedIds, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var rows = await db.Set<AcademyCourseRecord>().Where(c => orderedIds.Contains(c.Id)).ToListAsync(cancellationToken);
+        for (var i = 0; i < orderedIds.Count; i++)
+        {
+            var row = rows.FirstOrDefault(r => r.Id == orderedIds[i]);
+            if (row is not null) row.SortOrder = i + 1;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ReorderLessonsAsync(Guid courseId, IReadOnlyList<Guid> orderedIds, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var rows = await db.Set<AcademyLessonRecord>().Where(l => l.CourseId == courseId && orderedIds.Contains(l.Id)).ToListAsync(cancellationToken);
+        for (var i = 0; i < orderedIds.Count; i++)
+        {
+            var row = rows.FirstOrDefault(r => r.Id == orderedIds[i]);
+            if (row is not null) row.SortOrder = i + 1;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasLessonLearnerActivityAsync(Guid lessonId, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        if (await db.Set<AcademyLessonProgressRecord>().AnyAsync(p => p.LessonId == lessonId, cancellationToken)) return true;
+        var quizIds = await db.Set<AcademyQuizRecord>().Where(q => q.LessonId == lessonId).Select(q => q.Id).ToListAsync(cancellationToken);
+        return quizIds.Count > 0 && await db.Set<AcademyQuizAttemptRecord>().AnyAsync(a => quizIds.Contains(a.QuizId), cancellationToken);
+    }
+
+    public async Task<bool> HasCourseLearnerActivityAsync(Guid courseId, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        var lessonIds = await db.Set<AcademyLessonRecord>().Where(l => l.CourseId == courseId).Select(l => l.Id).ToListAsync(cancellationToken);
+        if (lessonIds.Count > 0 && await db.Set<AcademyLessonProgressRecord>().AnyAsync(p => lessonIds.Contains(p.LessonId), cancellationToken)) return true;
+        var quizIds = await db.Set<AcademyQuizRecord>()
+            .Where(q => q.CourseId == courseId || (q.LessonId.HasValue && lessonIds.Contains(q.LessonId.Value)))
+            .Select(q => q.Id)
+            .ToListAsync(cancellationToken);
+        if (quizIds.Count > 0 && await db.Set<AcademyQuizAttemptRecord>().AnyAsync(a => quizIds.Contains(a.QuizId), cancellationToken)) return true;
+        return await db.Set<AcademyCertificateRecord>().AnyAsync(c => c.CourseId == courseId, cancellationToken);
+    }
+
+    public async Task<string?> GetUserFullNameAsync(string userId, CancellationToken cancellationToken)
+    {
+        await using var db = factory.CreateDbContext();
+        return await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private static AcademyCourse ToDomain(AcademyCourseRecord r) => new() { Id = r.Id, Slug = r.Slug, TitleEn = r.TitleEn, TitleEs = r.TitleEs, DescriptionEn = r.DescriptionEn, DescriptionEs = r.DescriptionEs, CoverObjectKey = r.CoverObjectKey, Level = r.Level, SortOrder = r.SortOrder, IsPublished = r.IsPublished, CreatedAtUtc = r.CreatedAtUtc, UpdatedAtUtc = r.UpdatedAtUtc };
