@@ -14,6 +14,7 @@ using Xunit;
 
 namespace MyBackend.Tests;
 
+[Collection("HostProcessEnv")]
 public sealed class HostStartupTests
 {
     [Fact]
