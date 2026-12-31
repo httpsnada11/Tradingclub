@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 import { e2eEnv } from './support/env';
 
+const browserChannel = process.env['E2E_BROWSER_CHANNEL'] ?? 'chrome';
+const channelUse = browserChannel === 'chromium' ? {} : { channel: browserChannel as 'chrome' };
+const backendCommand =
+  process.platform === 'win32'
+    ? 'powershell -NoProfile -ExecutionPolicy Bypass -File e2e/scripts/start-backend.ps1'
+    : 'pwsh -NoProfile -File e2e/scripts/start-backend.ps1';
+
 export default defineConfig({
   globalSetup: './support/global-setup.ts',
   fullyParallel: true,
@@ -21,17 +28,17 @@ export default defineConfig({
     {
       name: 'customer-web',
       testDir: './customer-web',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome', baseURL: e2eEnv.customerUrl },
+      use: { ...devices['Desktop Chrome'], ...channelUse, baseURL: e2eEnv.customerUrl },
     },
     {
       name: 'admin-web',
       testDir: './admin-web',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome', baseURL: e2eEnv.adminUrl },
+      use: { ...devices['Desktop Chrome'], ...channelUse, baseURL: e2eEnv.adminUrl },
     },
   ],
   webServer: [
     {
-      command: 'powershell -NoProfile -ExecutionPolicy Bypass -File e2e/scripts/start-backend.ps1',
+      command: backendCommand,
       url: `${e2eEnv.backendUrl}/health`,
       cwd: e2eEnv.repoRoot,
       reuseExistingServer: e2eEnv.reuseServers,

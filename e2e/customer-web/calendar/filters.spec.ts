@@ -13,8 +13,9 @@ test('calendar filters by impact and currency and the date strip selects a day',
   await expect.poll(() => rows.count()).toBeLessThan(allCount);
 
   await customerPage.getByRole('button', { name: /EUR/ }).click();
-  await expect(customerPage.getByText('ECB Deposit Rate')).toBeVisible();
-  await expect(customerPage.getByText('CPI m/m')).toHaveCount(0);
+  const eventList = customerPage.locator('app-calendar-event-list');
+  await expect(eventList.getByText('ECB Deposit Rate')).toBeVisible();
+  await expect(eventList.getByText('CPI m/m')).toHaveCount(0);
 
   const tiles = customerPage.locator('app-calendar-date-strip button.tile');
   const secondTile = tiles.nth(1);

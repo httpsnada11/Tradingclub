@@ -27,6 +27,8 @@ npx playwright install
 
 `e2e/.env` contains **test-only** secrets. Never copy real development or production keys into it.
 
+`E2E_BROWSER_CHANNEL` controls the browser: `chrome` uses installed Chrome locally; `chromium` uses Playwright's bundled browser (used by the manual CI workflow).
+
 ## Start the E2E database
 
 Docker is used automatically when available:
@@ -90,6 +92,8 @@ npm run e2e:module -- customer-web/calendar
 ```
 
 Playwright starts the backend and both Angular dev servers automatically. To reuse already-running servers, set `E2E_REUSE_SERVERS=1` in `e2e/.env`; those servers must point at the E2E database.
+
+A manual GitHub Actions workflow exists at `.github/workflows/e2e.yml`. It only runs via `workflow_dispatch` and uses a Postgres service container plus Playwright's bundled Chromium.
 
 ## What the backend wrapper does
 
