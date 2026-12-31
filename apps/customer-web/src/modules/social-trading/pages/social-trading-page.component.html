@@ -1,6 +1,13 @@
 ﻿<section class="social-page" [attr.aria-label]="t('module.social-trading.name')">
   <h1 class="social-title">{{ t('module.social-trading.name') }}</h1>
 
+  @if (connectNotice()) {
+    <div class="social-notice" role="status">
+      <span class="social-notice__text">{{ t('socialTrading.connectMt5Notice') }}</span>
+      <a class="social-notice__action" routerLink="/connect-mt5">{{ t('socialTrading.connectMt5Action') }}</a>
+    </div>
+  }
+
   <app-embed-frame
     class="social-frame-host"
     [url]="embed()?.url ?? null"
@@ -18,6 +25,8 @@
     [unavailableLabel]="t('socialTrading.invalid')"
     [notConfigured]="!isConfigured()"
     [notConfiguredLabel]="t('socialTrading.notConfigured')"
-    [reloadToken]="reloadToken()">
+    [reloadToken]="reloadToken()"
+    [deferRetry]="true"
+    (retryRequested)="onRetryRequested()">
   </app-embed-frame>
 </section>

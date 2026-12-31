@@ -20,6 +20,7 @@ export interface AppConfig {
   socialTrading: {
     embedUrl: string;
     allowedHosts: readonly string[];
+    ssoAllowedHosts: readonly string[];
   };
   featureFlags: Readonly<Record<string, boolean>>;
 }
@@ -41,6 +42,7 @@ export const APP_CONFIG: AppConfig = {
   socialTrading: {
     embedUrl: 'https://copy.mymaamarkets.com/external/copy-trading/leaderboard',
     allowedHosts: ['copy.mymaamarkets.com'],
+    ssoAllowedHosts: ['copy.mymaamarkets.com'],
   },
   featureFlags: {
     'Calculator:SupportsDarkTheme': true,

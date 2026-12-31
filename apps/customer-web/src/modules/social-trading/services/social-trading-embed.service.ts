@@ -1,7 +1,7 @@
 ﻿import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Inject, Injectable } from '@angular/core';
 import { AppConfig, APP_CONFIG_TOKEN } from '../../../shared/config/app-config';
-import { buildSafeExternalUrl } from '../../../shared/utils/safe-external-url';
+import { buildSafeExternalUrl, isAllowedExternalUrl } from '../../../shared/utils/safe-external-url';
 
 export interface SocialTradingEmbedTarget {
   url: string;
@@ -25,6 +25,25 @@ export class SocialTradingEmbedService {
   build(theme: string, language: string): SocialTradingEmbedTarget | null {
     const url = this.buildUrl(theme, language);
     if (!url) return null;
+    return { url, trustedUrl: this.sanitizer.bypassSecurityTrustResourceUrl(url) };
+  }
+
+  /**
+   * Validates a backend-issued SSO token URL and returns it verbatim: no
+   * lang/theme/layout params are added and its query string is never cleared.
+   */
+  buildSso(rawUrl: string | null | undefined): SocialTradingEmbedTarget | null {
+    const url = rawUrl ?? '';
+    if (url.trim().length === 0) return null;
+
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return null;
+    }
+
+    if (!isAllowedExternalUrl(parsed, this.config.socialTrading.ssoAllowedHosts)) return null;
     return { url, trustedUrl: this.sanitizer.bypassSecurityTrustResourceUrl(url) };
   }
 

@@ -5,6 +5,7 @@ import { SocialTradingEmbedService } from './social-trading-embed.service';
 function configWith(overrides: {
   embedUrl?: string;
   allowedHosts?: readonly string[];
+  ssoAllowedHosts?: readonly string[];
   supportsLightTheme?: boolean;
 }): AppConfig {
   return {
@@ -13,6 +14,7 @@ function configWith(overrides: {
     socialTrading: {
       embedUrl: overrides.embedUrl ?? APP_CONFIG.socialTrading.embedUrl,
       allowedHosts: overrides.allowedHosts ?? [...APP_CONFIG.socialTrading.allowedHosts],
+      ssoAllowedHosts: overrides.ssoAllowedHosts ?? [...APP_CONFIG.socialTrading.ssoAllowedHosts],
     },
     featureFlags: {
       ...APP_CONFIG.featureFlags,
@@ -63,6 +65,50 @@ describe('SocialTradingEmbedService', () => {
 
   it('falls back to en for unsupported lang', () => {
     expect(serviceWith().buildUrl('tokyo-night', 'fr')).toContain('lang=en');
+  });
+
+  describe('buildSso', () => {
+    const tokenUrl = 'https://copy.mymaamarkets.com/external/copy-trading/sso?token=abc&next=%2Fleaderboard';
+
+    it('returns the token URL verbatim (query preserved, no params added)', () => {
+      const target = serviceWith().buildSso(tokenUrl);
+      expect(target).not.toBeNull();
+      expect(target!.url).toBe(tokenUrl);
+      expect(target!.url).not.toContain('lang=');
+      expect(target!.url).not.toContain('theme=');
+      expect(target!.url).not.toContain('layout=');
+    });
+
+    it('ignores the light-theme flag and language entirely', () => {
+      expect(serviceWith({ supportsLightTheme: false }).buildSso(tokenUrl)!.url).toBe(tokenUrl);
+      expect(serviceWith({ supportsLightTheme: true }).buildSso(tokenUrl)!.url).toBe(tokenUrl);
+    });
+
+    it('supports a trailing-dot-less exact host only, never subdomains or suffixes', () => {
+      expect(serviceWith().buildSso('https://copy.mymaamarkets.com/token')).not.toBeNull();
+      expect(serviceWith().buildSso('https://sub.copy.mymaamarkets.com/token')).toBeNull();
+      expect(serviceWith().buildSso('https://copy.mymaamarkets.com.evil.example/token')).toBeNull();
+      expect(serviceWith().buildSso('https://evil.example/copy.mymaamarkets.com')).toBeNull();
+      expect(serviceWith().buildSso('https://copy.mymaamarkets.com./token')).toBeNull();
+    });
+
+    it('rejects non-https, userinfo, relative, javascript and empty URLs', () => {
+      expect(serviceWith().buildSso('http://copy.mymaamarkets.com/token')).toBeNull();
+      expect(serviceWith().buildSso('https://user:pw@copy.mymaamarkets.com/token')).toBeNull();
+      expect(serviceWith().buildSso('/external/copy-trading/sso?token=abc')).toBeNull();
+      expect(serviceWith().buildSso('javascript:alert(1)')).toBeNull();
+      expect(serviceWith().buildSso('data:text/html,hi')).toBeNull();
+      expect(serviceWith().buildSso('')).toBeNull();
+      expect(serviceWith().buildSso(null)).toBeNull();
+      expect(serviceWith().buildSso(undefined)).toBeNull();
+    });
+
+    it('uses ssoAllowedHosts independently from the public embed allowlist', () => {
+      const service = serviceWith({ ssoAllowedHosts: ['sso.example.com'] });
+      expect(service.buildSso('https://sso.example.com/token')).not.toBeNull();
+      expect(service.buildSso(tokenUrl)).toBeNull();
+      expect(service.buildUrl('tokyo-night', 'en')).toContain('https://copy.mymaamarkets.com/');
+    });
   });
 
   it('rejects tampered base URLs (other host, http, userinfo, javascript, data, empty)', () => {

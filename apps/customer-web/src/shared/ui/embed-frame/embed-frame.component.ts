@@ -12,6 +12,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   viewChildren,
 } from '@angular/core';
@@ -45,6 +46,8 @@ export class EmbedFrameComponent implements OnInit, OnChanges, AfterViewInit {
   readonly notConfiguredLabel = input('Not configured.');
   readonly notConfigured = input(false);
   readonly reloadToken = input(0);
+  readonly deferRetry = input(false);
+  readonly retryRequested = output<void>();
 
   protected readonly frameKeys = signal<number[]>([0]);
   private readonly loaded = signal(false);
@@ -113,6 +116,10 @@ export class EmbedFrameComponent implements OnInit, OnChanges, AfterViewInit {
   }
 
   protected retry(): void {
+    if (this.deferRetry()) {
+      this.retryRequested.emit();
+      return;
+    }
     this.recreateFrame();
   }
 

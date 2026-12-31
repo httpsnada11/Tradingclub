@@ -12,5 +12,8 @@ export const socialTradingTranslations: Translations = {
     'socialTrading.retry': 'Retry',
     'socialTrading.invalid': 'Social trading is not available right now.',
     'socialTrading.notConfigured': 'Social trading is not configured.',
+    'socialTrading.connectMt5Notice':
+      'Connect your MT5 account to use Social Trading with your own account.',
+    'socialTrading.connectMt5Action': 'Connect MT5',
   },
 };
