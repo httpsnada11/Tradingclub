@@ -17,6 +17,24 @@
     "start:admin": "npm --prefix apps/admin-web start",
     "install:all": "npm --prefix apps/customer-web install && npm --prefix apps/admin-web install && dotnet restore backend/MyBackend.csproj",
     "build": "dotnet build backend/MyBackend.csproj && npm --prefix apps/customer-web run build && npm --prefix apps/admin-web run build",
-    "test": "dotnet test backend/tests/MyBackend.Tests/MyBackend.Tests.csproj && npm --prefix apps/customer-web test -- --watch=false"
+    "test": "dotnet test backend/tests/MyBackend.Tests/MyBackend.Tests.csproj && npm --prefix apps/customer-web test -- --watch=false",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:ui": "playwright test -c e2e/playwright.config.ts --ui",
+    "e2e:headed": "playwright test -c e2e/playwright.config.ts --headed",
+    "e2e:customer": "playwright test -c e2e/playwright.config.ts --project=customer-web",
+    "e2e:admin": "playwright test -c e2e/playwright.config.ts --project=admin-web",
+    "e2e:auth": "playwright test -c e2e/playwright.config.ts e2e/customer-web/auth e2e/admin-web/auth",
+    "e2e:academy": "playwright test -c e2e/playwright.config.ts e2e/customer-web/academy e2e/admin-web/academy",
+    "e2e:calendar": "playwright test -c e2e/playwright.config.ts e2e/customer-web/calendar",
+    "e2e:news": "playwright test -c e2e/playwright.config.ts e2e/customer-web/news",
+    "e2e:embeds": "playwright test -c e2e/playwright.config.ts e2e/customer-web/trading-calculator e2e/customer-web/social-trading",
+    "e2e:module": "playwright test -c e2e/playwright.config.ts",
+    "e2e:db:up": "powershell -NoProfile -ExecutionPolicy Bypass -File e2e/scripts/db.ps1 up",
+    "e2e:db:down": "powershell -NoProfile -ExecutionPolicy Bypass -File e2e/scripts/db.ps1 down",
+    "e2e:db:reset": "powershell -NoProfile -ExecutionPolicy Bypass -File e2e/scripts/db.ps1 reset",
+    "e2e:install": "playwright install"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
