@@ -23,7 +23,9 @@ import { HeaderComponent } from '../header/header.component';
       @if (!hideFooter()) {
         <app-footer />
       }
-      <app-chat-button />
+      @defer (on idle) {
+        <app-chat-button />
+      }
     </div>
   `,
   styles: [

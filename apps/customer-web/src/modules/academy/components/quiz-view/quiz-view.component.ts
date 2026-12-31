@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
 import { StateMessageComponent } from '../../../../shared/ui/state-message/state-message.component';
 import { AcademyFacade } from '../../academy.facade';
@@ -122,10 +122,12 @@ export class AcademyQuizViewComponent {
   constructor() {
     effect(() => {
       const id = this.quizId();
-      this.answers.set({});
-      this.showValidation.set(false);
-      this.facade.resetQuizResult();
-      this.facade.loadQuiz(id);
+      untracked(() => {
+        this.answers.set({});
+        this.showValidation.set(false);
+        this.facade.resetQuizResult();
+        this.facade.loadQuiz(id);
+      });
     });
   }
 

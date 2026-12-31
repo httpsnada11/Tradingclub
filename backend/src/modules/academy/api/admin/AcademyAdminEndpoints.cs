@@ -398,7 +398,7 @@ public static class AcademyAdminEndpoints
                 QuizId = quizId,
                 TextEn = body.TextEn?.Trim() ?? "",
                 TextEs = (body.TextEs ?? body.TextEn ?? "").Trim(),
-                OptionsJson = JsonSerializer.Serialize(body.Options),
+                OptionsJson = SerializeOptions(body.Options),
                 CorrectOptionIndex = body.CorrectOptionIndex,
                 ExplanationEn = NullIfEmpty(body.ExplanationEn),
                 ExplanationEs = NullIfEmpty(body.ExplanationEs),
@@ -416,7 +416,7 @@ public static class AcademyAdminEndpoints
             {
                 if (body.Options.Count < 2) return Results.BadRequest(new { error = "At least 2 options are required." });
                 if (body.CorrectOptionIndex < 0 || body.CorrectOptionIndex >= body.Options.Count) return Results.BadRequest(new { error = "CorrectOptionIndex is out of range." });
-                existing.OptionsJson = JsonSerializer.Serialize(body.Options);
+                existing.OptionsJson = SerializeOptions(body.Options);
                 existing.CorrectOptionIndex = body.CorrectOptionIndex;
             }
             existing.TextEn = body.TextEn?.Trim() ?? existing.TextEn;
@@ -440,6 +440,9 @@ public static class AcademyAdminEndpoints
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string SerializeOptions(IReadOnlyList<LocalizedOption> options)
+        => JsonSerializer.Serialize(options.Select(option => new { en = option.En, es = option.Es }));
 
     internal static string? NormalizeLevel(string? level)
     {
