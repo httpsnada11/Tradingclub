@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
 import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
 import { StateMessageComponent } from '../../../../shared/ui/state-message/state-message.component';
 import { AcademyFacade } from '../../academy.facade';
@@ -58,7 +58,10 @@ export class AcademyCertificateViewComponent {
   protected readonly content = inject(AcademyContentService);
 
   constructor() {
-    effect(() => this.facade.loadCertificate(this.code()));
+    effect(() => {
+      const code = this.code();
+      untracked(() => this.facade.loadCertificate(code));
+    });
   }
 
   protected t = (key: Parameters<AcademyContentService['t']>[0], params?: Record<string, string | number>) =>

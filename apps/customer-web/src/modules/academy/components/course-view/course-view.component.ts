@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
 import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
 import { StateMessageComponent } from '../../../../shared/ui/state-message/state-message.component';
 import { AcademyFacade } from '../../academy.facade';
@@ -97,7 +97,7 @@ export class AcademyCourseViewComponent {
   constructor() {
     effect(() => {
       const slug = this.slug();
-      this.facade.loadCourse(slug);
+      untracked(() => this.facade.loadCourse(slug));
     });
   }
 

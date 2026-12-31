@@ -9,6 +9,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
@@ -154,11 +155,13 @@ export class AcademyLessonPlayerComponent {
   constructor() {
     effect(() => {
       const id = this.lessonId();
-      this.lastReportAt = 0;
-      this.lastFailedUrl = null;
-      this.pendingResumeSeconds = null;
-      this.refreshing.set(false);
-      this.facade.loadLesson(id);
+      untracked(() => {
+        this.lastReportAt = 0;
+        this.lastFailedUrl = null;
+        this.pendingResumeSeconds = null;
+        this.refreshing.set(false);
+        this.facade.loadLesson(id);
+      });
     });
 
     this.destroyRef.onDestroy(() => {
