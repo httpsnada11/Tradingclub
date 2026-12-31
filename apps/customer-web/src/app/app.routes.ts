@@ -1,9 +1,11 @@
 import { Routes } from '@angular/router';
 import { APP_ROUTES } from '../modules/registry/module-routes';
-import { AuthComponent } from './pages/auth.component';
 
 export const routes: Routes = [
-  { path: 'login', component: AuthComponent },
+  {
+    path: 'login',
+    loadComponent: () => import('./pages/auth.component').then((m) => m.AuthComponent),
+  },
   {
     path: 'verify/:code',
     loadComponent: () =>
